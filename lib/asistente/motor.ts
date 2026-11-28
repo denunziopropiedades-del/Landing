@@ -516,8 +516,12 @@ export async function procesarEntrante(supabase: SupabaseClient, convId: string,
     });
     if (resultado.texto) {
       const pausado = (await leerConv(supabase, convId))?.bot_pausado;
-      if (automatico && !pausado) error = await enviarComoAsistente(supabase, conv, resultado.texto);
-      else await supabase.from("conversaciones").update({ borrador_ia: resultado.texto, borrador_en: new Date().toISOString() }).eq("id", convId);
+      if (automatico && !pausado) {
+        error = await enviarComoAsistente(supabase, conv, resultado.texto);
+        // Meta todavía no aprobó Messenger/Instagram: se deja como sugerencia para copiarla.
+        if (error && conv.canal.tipo !== "whatsapp" && /código 10|pages_messaging|instagram_manage_messages/i.test(error))
+          await supabase.from("conversaciones").update({ borrador_ia: resultado.texto, borrador_en: new Date().toISOString() }).eq("id", convId);
+      } else await supabase.from("conversaciones").update({ borrador_ia: resultado.texto, borrador_en: new Date().toISOString() }).eq("id", convId);
     }
   } catch (err) {
     error = err instanceof Error ? err.message : "error";
