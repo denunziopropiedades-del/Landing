@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Bot, Archive, Check, CheckCheck, Clock, MessageCircle, Plus, Search, Send, Trash2, X } from "lucide-react";
+import { Bot, Archive, Check, CheckCheck, Clock, MessageCircle, Plus, Search, Send, Trash2, Users, X } from "lucide-react";
 import {
   archivarConversacionAction,
   borrarRespuestaRapidaAction,
   enviarMensajeAction,
+  envioMasivoAction,
   getBandeja,
   getConversacion,
   guardarRespuestaRapidaAction,
@@ -15,6 +16,7 @@ import {
   type EstadoAsistenteConv,
   type MensajeBandeja,
   type RespuestaRapida,
+  type ResultadoMasivo,
 } from "@/lib/admin/mensajes-actions";
 import { descartarBorradorAction, pausarAsistenteAction } from "@/lib/admin/asistente-actions";
 import { labelOrigen } from "@/lib/leads";
@@ -149,6 +151,43 @@ export default function MensajesInbox({
   const [verLista, setVerLista] = useState(true); // celular: lista o chat
 
   const abierta = conversaciones.find((c) => c.id === abiertaId) ?? null;
+
+  // Envío masivo (Messenger e Instagram): mensajes individuales a varias conversaciones.
+  const [masivo, setMasivo] = useState(false);
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [textoMasivo, setTextoMasivo] = useState("Hola {nombre}, ");
+  const [resMasivo, setResMasivo] = useState<ResultadoMasivo | null>(null);
+  const [errorMasivo, setErrorMasivo] = useState<string | null>(null);
+  const [enviandoMasivo, startMasivo] = useTransition();
+  const plazo = (c: ConversacionResumen): "24h" | "7d" | "viejo" => {
+    const ms = c.ultimoEntranteEn ? Date.now() - new Date(c.ultimoEntranteEn).getTime() : Infinity;
+    return ms < VENTANA_MS ? "24h" : ms < 7 * VENTANA_MS ? "7d" : "viejo";
+  };
+  const seleccionable = (c: ConversacionResumen) => c.canal.tipo !== "whatsapp" && plazo(c) !== "viejo";
+  const toggleSel = (id: string) =>
+    setSeleccion((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const enviarMasivo = () => {
+    const ids = [...seleccion];
+    if (!ids.length || !textoMasivo.trim()) return;
+    if (!window.confirm(`Se va a enviar un mensaje individual a ${ids.length} persona${ids.length === 1 ? "" : "s"}. ¿Confirmás?`)) return;
+    setErrorMasivo(null);
+    setResMasivo(null);
+    startMasivo(async () => {
+      const r = await envioMasivoAction(ids, textoMasivo);
+      if (!r.ok) {
+        setErrorMasivo(r.error);
+        return;
+      }
+      setResMasivo(r.resultado);
+      if (!r.resultado.frenado) setSeleccion(new Set());
+      refrescarLista();
+    });
+  };
 
   const refrescarLista = useCallback(async () => {
     const r = await getBandeja();
@@ -338,12 +377,47 @@ export default function MensajesInbox({
               className="w-full rounded-lg border border-black/10 py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-green-500"
             />
           </div>
+          <div className="mx-3 mb-2 flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                setMasivo(!masivo);
+                setSeleccion(new Set());
+                setResMasivo(null);
+                setErrorMasivo(null);
+              }}
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                masivo ? "border-brand-black bg-brand-black text-white" : "border-black/10 text-brand-black"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              {masivo ? "Cancelar envío masivo" : "Envío masivo"}
+            </button>
+            {masivo && (
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={lista.filter(seleccionable).length > 0 && lista.filter(seleccionable).every((c) => seleccion.has(c.id))}
+                  onChange={(e) => setSeleccion(e.target.checked ? new Set(lista.filter(seleccionable).map((c) => c.id)) : new Set())}
+                />
+                Seleccionar todos ({lista.filter(seleccionable).length})
+              </label>
+            )}
+          </div>
+          {masivo && (
+            <p className="mx-3 mb-2 rounded-lg bg-blue-50 px-3 py-2 text-[11.5px] text-blue-900">
+              Solo Messenger e Instagram de los últimos 7 días (regla de Meta). Los que escribieron hace más de 24 h reciben el mensaje como respuesta de una persona del equipo.
+            </p>
+          )}
           <div className="flex-1 overflow-y-auto">
             {lista.length === 0 && <p className="p-6 text-center text-sm text-brand-black/50">No hay conversaciones con ese filtro.</p>}
             {lista.map((c) => (
               <button
                 key={c.id}
                 onClick={() => {
+                  if (masivo) {
+                    if (seleccionable(c)) toggleSel(c.id);
+                    return;
+                  }
                   setAbiertaId(c.id);
                   setVerLista(false);
                 }}
@@ -351,6 +425,17 @@ export default function MensajesInbox({
                   c.id === abiertaId ? "border-l-4 border-l-brand-gold-500 bg-brand-green-50" : ""
                 }`}
               >
+                {masivo && (
+                  <span
+                    aria-hidden
+                    title={seleccionable(c) ? "" : c.canal.tipo === "whatsapp" ? "WhatsApp no entra en el envío masivo" : "Escribió hace más de 7 días"}
+                    className={`mt-3 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                      !seleccionable(c) ? "border-black/10 bg-black/5" : seleccion.has(c.id) ? "border-brand-black bg-brand-black text-white" : "border-black/30 bg-white"
+                    }`}
+                  >
+                    {seleccion.has(c.id) && <Check className="h-3 w-3" />}
+                  </span>
+                )}
                 <Avatar c={c} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
@@ -375,6 +460,46 @@ export default function MensajesInbox({
               </button>
             ))}
           </div>
+          {masivo && (
+            <div className="border-t border-black/10 bg-brand-cream p-3">
+              <p className="mb-1 text-xs font-semibold text-brand-black">
+                {seleccion.size} seleccionada{seleccion.size === 1 ? "" : "s"} · {"{nombre}"} se reemplaza por el nombre de cada uno
+              </p>
+              <textarea
+                value={textoMasivo}
+                onChange={(e) => setTextoMasivo(e.target.value)}
+                rows={3}
+                className="w-full resize-none rounded-lg border border-black/10 bg-white px-2 py-1.5 text-sm outline-none"
+              />
+              {errorMasivo && <p className="mt-1 text-xs text-red-700">{errorMasivo}</p>}
+              {resMasivo && (
+                <div className="mt-1 space-y-0.5 text-xs">
+                  {resMasivo.frenado ? (
+                    <p className="text-red-700">Se frenó el envío: {resMasivo.frenado}</p>
+                  ) : (
+                    <p className="font-semibold text-[#128c4a]">
+                      Enviados: {resMasivo.enviados}
+                      {resMasivo.conEtiqueta ? ` (${resMasivo.conEtiqueta} como respuesta del equipo)` : ""}
+                    </p>
+                  )}
+                  {resMasivo.saltados.length > 0 && (
+                    <p className="text-brand-black/60">Salteados: {resMasivo.saltados.map((x) => `${x.nombre} (${x.motivo})`).join(", ")}</p>
+                  )}
+                  {resMasivo.errores.length > 0 && (
+                    <p className="text-red-700">Con error: {resMasivo.errores.map((x) => `${x.nombre}: ${x.error}`).join(" · ")}</p>
+                  )}
+                </div>
+              )}
+              <button
+                onClick={enviarMasivo}
+                disabled={enviandoMasivo || !seleccion.size || !textoMasivo.trim()}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-black px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+              >
+                <Send className="h-4 w-4" />
+                {enviandoMasivo ? "Enviando…" : `Enviar a ${seleccion.size}`}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Chat */}
