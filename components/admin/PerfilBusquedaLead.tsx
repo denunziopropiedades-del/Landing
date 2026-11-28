@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { actualizarBusquedaLeadAction, bloquearAgendaLeadAction, cancelarVisitaAction, reenviarMailVisitaAction } from "@/lib/admin/actions";
-import { ORIGENES, labelOrigen } from "@/lib/leads";
+import { ORIGENES, equipoCorto, labelOrigen } from "@/lib/leads";
 import type { BusquedaLead, Lead } from "@/types/site";
 
 /** Etiquetas chicas para la tarjeta: de dónde vino y cuántas veces consultó. */
@@ -34,6 +34,21 @@ export function EtiquetasOrigen({ lead }: { lead: Lead }) {
       {!lead.proximaVisita && lead.ultimaVisita && (
         <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-semibold text-brand-black/60">
           Última visita {lead.ultimaVisita.slice(8, 10)}/{lead.ultimaVisita.slice(5, 7)}
+        </span>
+      )}
+      {lead.ip && (
+        <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-semibold text-brand-black/70" title={lead.dispositivo ?? undefined}>
+          🌐 IP {lead.ip}
+          {lead.ubicacion ? ` · ${lead.ubicacion}` : ""}
+          {equipoCorto(lead.dispositivo) ? ` · ${equipoCorto(lead.dispositivo)}` : ""}
+        </span>
+      )}
+      {(lead.mismaIp?.length ?? 0) > 0 && (
+        <span
+          className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900"
+          title={lead.mismaIp!.map((x) => `${x.nombre || "Sin nombre"} (${x.fecha})`).join("\n")}
+        >
+          ⚠ Misma IP que {lead.mismaIp!.length === 1 ? lead.mismaIp![0].nombre || "otra ficha" : `${lead.mismaIp!.length} fichas`}
         </span>
       )}
       {lead.agendaBloqueada && (

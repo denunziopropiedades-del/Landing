@@ -333,6 +333,17 @@ export async function getLeads(): Promise<Lead[]> {
   }
   if (error || !data) return [];
 
+  // Fichas que llegaron desde la misma IP (posibles consultas falsas o duplicadas).
+  const fichasPorIp = new Map<string, { id: string; nombre: string; fecha: string }[]>();
+  for (const l of data) {
+    const ip = l.ip as string | null;
+    if (!ip || ip === "Asistente de IA") continue;
+    fichasPorIp.set(ip, [
+      ...(fichasPorIp.get(ip) ?? []),
+      { id: l.id as string, nombre: `${l.nombre ?? ""} ${l.apellido ?? ""}`.trim(), fecha: String(l.creado_en).slice(0, 10) },
+    ]);
+  }
+
   const titulosPropiedad = new Map<string, string>();
   const idsPropiedad = [...new Set(data.map((l) => l.propiedad_id as string | null).filter((x): x is string => !!x))];
   if (idsPropiedad.length) {
@@ -461,6 +472,10 @@ export async function getLeads(): Promise<Lead[]> {
     pagoMercadopagoId: l.pago_mercadopago_id ?? null,
     origen: (l.origen as string | null) ?? null,
     utmCampaign: (l.utm_campaign as string | null) ?? null,
+    ip: (l.ip as string | null) ?? null,
+    ubicacion: (l.ubicacion as string | null) ?? null,
+    dispositivo: (l.dispositivo as string | null) ?? null,
+    mismaIp: l.ip ? (fichasPorIp.get(l.ip as string) ?? []).filter((x) => x.id !== l.id).map(({ nombre, fecha }) => ({ nombre, fecha })) : [],
     consultasUnificadas: Number(l.consultas_unificadas ?? 0),
     visitasAgendadas: (mailLead ? visitasPorMail.get(mailLead) ?? 0 : 0) + (telLead ? visitasPorTel.get(telLead) ?? 0 : 0),
     agendaBloqueada: (!!mailLead && bloqueadosMail.has(mailLead)) || (telLead.length >= 8 && bloqueadosTel.has(telLead)),
