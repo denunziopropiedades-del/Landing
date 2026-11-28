@@ -32,6 +32,10 @@ export type OrigenLead = {
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
+  /** Datos de la conexión de quien completó el formulario web. */
+  ip?: string | null;
+  ubicacion?: string | null;
+  dispositivo?: string | null;
 };
 
 export const ORIGENES: { value: string; label: string }[] = [
@@ -103,7 +107,35 @@ export function origenDesdeRequest(request: Request, forzado?: Partial<OrigenLea
     }
   }
   const limpio = Object.fromEntries(Object.entries(forzado ?? {}).filter(([, v]) => v)) as Partial<OrigenLead>;
-  return { ...vacio, ...guardado, ...limpio };
+  return { ...vacio, ...guardado, ...huellaConexion(request), ...limpio };
+}
+
+/** IP, ubicación aproximada (cabeceras de Vercel) y navegador de quien hizo el pedido. */
+export function huellaConexion(request: Request): Pick<OrigenLead, "ip" | "ubicacion" | "dispositivo"> {
+  const h = request.headers;
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || null;
+  // El asistente de IA agenda llamando a la API con una IP interna.
+  if (ip?.startsWith("asistente-")) return { ip: "Asistente de IA", ubicacion: null, dispositivo: null };
+  const dec = (v: string | null) => {
+    if (!v) return null;
+    try {
+      return decodeURIComponent(v);
+    } catch {
+      return v;
+    }
+  };
+  const ubicacion = [dec(h.get("x-vercel-ip-city")), dec(h.get("x-vercel-ip-country-region")), h.get("x-vercel-ip-country")].filter(Boolean).join(", ");
+  return { ip, ubicacion: ubicacion || null, dispositivo: (h.get("user-agent") || "").slice(0, 300) || null };
+}
+
+/** Nombre corto del equipo a partir del navegador. */
+export function equipoCorto(ua: string | null | undefined): string | null {
+  if (!ua) return null;
+  if (/iphone|ipad/i.test(ua)) return "iPhone";
+  if (/android/i.test(ua)) return "Android";
+  if (/windows/i.test(ua)) return "Windows";
+  if (/mac os/i.test(ua)) return "Mac";
+  return "Otro";
 }
 
 const ORDEN_ESTADOS = [
@@ -123,6 +155,9 @@ const COLUMNAS_NUEVAS = [
   "utm_source",
   "utm_medium",
   "utm_campaign",
+  "ip",
+  "ubicacion",
+  "dispositivo",
   "busqueda_presupuesto_usd",
   "busqueda_zona",
   "busqueda_pago",
@@ -187,7 +222,7 @@ export async function guardarLeadUnificado(
         if (!abierto.proyecto_id && fila.proyecto_id) cambios.proyecto_id = fila.proyecto_id;
         if (fila.propiedad_id) cambios.propiedad_id = fila.propiedad_id;
         if (!abierto.external_id && fila.external_id) cambios.external_id = fila.external_id;
-        for (const c of ["utm_source", "utm_medium", "utm_campaign", ...COLUMNAS_NUEVAS.filter((x) => x.startsWith("busqueda_"))]) {
+        for (const c of ["utm_source", "utm_medium", "utm_campaign", "ip", "ubicacion", "dispositivo", ...COLUMNAS_NUEVAS.filter((x) => x.startsWith("busqueda_"))]) {
           if (completa[c] != null && completa[c] !== "") cambios[c] = completa[c];
         }
         // Una ficha descartada vuelve a abrirse; si pide una visita, avanza a "visita programada".

@@ -255,6 +255,12 @@ export type Lead = {
   /** Canal por el que llegó (meta, instagram, google, preventa…) y campaña. */
   origen?: string | null;
   utmCampaign?: string | null;
+  /** IP, ubicación aproximada y navegador de quien completó el formulario web. */
+  ip?: string | null;
+  ubicacion?: string | null;
+  dispositivo?: string | null;
+  /** Otras fichas que llegaron desde la misma IP. */
+  mismaIp?: { nombre: string; fecha: string }[];
   /** Cuántas consultas repetidas de esta persona se sumaron a esta ficha. */
   consultasUnificadas?: number;
   /** Qué busca el cliente, para cruzarlo con los lotes disponibles. */
