@@ -204,6 +204,25 @@ export default function MensajesInbox({
   const sinResponder = conversaciones.filter((c) => c.noLeidos > 0 && !c.archivada).length;
   const ventanaAbierta = !!abierta?.ultimoEntranteEn && Date.now() - new Date(abierta.ultimoEntranteEn).getTime() < VENTANA_MS;
 
+  // Hasta que Meta apruebe pages_messaging / instagram_manage_messages, Messenger e Instagram se responden desde la app de Meta.
+  const esMeta = !!abierta && abierta.canal.tipo !== "whatsapp";
+  const [copiado, setCopiado] = useState(false);
+  const copiarYAbrir = async () => {
+    if (!abierta || !texto.trim()) return;
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch {
+      /* algunos navegadores bloquean el portapapeles: igual abrimos la bandeja */
+    }
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 4000);
+    const url =
+      abierta.canal.tipo === "instagram"
+        ? "https://www.instagram.com/direct/inbox/"
+        : "https://business.facebook.com/latest/inbox/all?asset_id=866523556534525";
+    window.open(url, "_blank", "noopener");
+  };
+
   const enviar = () => {
     if (!abierta || !texto.trim()) return;
     const t = texto;
@@ -468,7 +487,7 @@ export default function MensajesInbox({
                   {asistente.atencion === "reserva" ? "El cliente quiere reservar: enviale el link de la seña." : `El asistente pidió un asesor: ${asistente.atencion}`}
                 </p>
               )}
-              {asistente?.borrador && ventanaAbierta && (
+              {asistente?.borrador && (ventanaAbierta || esMeta) && (
                 <div className="mx-4 mb-2 rounded-lg border border-[#25d366]/40 bg-white p-3">
                   <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#128c4a]">
                     <Bot className="h-3.5 w-3.5" /> Respuesta sugerida por el asistente
@@ -483,6 +502,17 @@ export default function MensajesInbox({
                     </button>
                   </div>
                 </div>
+              )}
+              {esMeta && ventanaAbierta && (
+                <p className="mx-4 mb-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                  Hasta que Meta apruebe {abierta.canal.tipo === "instagram" ? "Instagram" : "Messenger"}, respondé con{" "}
+                  <b>“Copiar y abrir”</b>: copia el texto y abre la bandeja de Meta para que lo pegues en la charla de {abierta.nombre || "este cliente"}.
+                </p>
+              )}
+              {copiado && (
+                <p className="mx-4 mb-2 rounded-lg bg-[#e9f9ef] px-3 py-2 text-xs font-semibold text-[#128c4a]">
+                  Texto copiado. Abrí la charla en Meta, mantené apretado el cuadro de mensaje y tocá Pegar.
+                </p>
               )}
               {error && <p className="mx-4 mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
               {!ventanaAbierta && (
@@ -504,7 +534,7 @@ export default function MensajesInbox({
                   }}
                   rows={Math.min(5, Math.max(1, texto.split("\n").length))}
                   placeholder={ventanaAbierta ? "Escribí tu respuesta… (Enter envía, Shift+Enter baja de línea)" : "Respondé desde el celular"}
-                  disabled={!ventanaAbierta}
+                  disabled={!ventanaAbierta && !esMeta}
                   className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none disabled:opacity-50"
                 />
                 <span
@@ -512,6 +542,16 @@ export default function MensajesInbox({
                 >
                   Desde {abierta.canal.tipo === "whatsapp" ? numeroLindo(abierta.canal.numero) || "WhatsApp" : estilo(abierta.canal.tipo).nombre}
                 </span>
+                {esMeta && (
+                  <button
+                    onClick={copiarYAbrir}
+                    disabled={!texto.trim()}
+                    className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0866ff] px-3 py-2 text-sm font-bold text-white disabled:opacity-40"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Copiar y abrir
+                  </button>
+                )}
                 <button
                   onClick={enviar}
                   disabled={enviando || !texto.trim() || !ventanaAbierta}
