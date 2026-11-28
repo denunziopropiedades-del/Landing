@@ -285,13 +285,21 @@ export async function enviarWhatsapp(
   return { ok: true, externalId: json.messages?.[0]?.id ?? null };
 }
 
-export async function enviarMessenger(psid: string, texto: string): Promise<EnvioResultado> {
+/**
+ * Envía por Messenger o Instagram Direct (mismo endpoint de la página).
+ * humanAgent: respuesta de una persona entre las 24 h y los 7 días (etiqueta HUMAN_AGENT de Meta).
+ */
+export async function enviarMessenger(psid: string, texto: string, opciones?: { humanAgent?: boolean }): Promise<EnvioResultado> {
   const token = await tokenPagina();
   if (!token) return { ok: false, error: "Falta configurar META_PAGE_ACCESS_TOKEN en Vercel." };
   const res = await fetch(`${GRAPH}/${META_PAGE_ID}/messages?access_token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipient: { id: psid }, messaging_type: "RESPONSE", message: { text: texto } }),
+    body: JSON.stringify(
+      opciones?.humanAgent
+        ? { recipient: { id: psid }, messaging_type: "MESSAGE_TAG", tag: "HUMAN_AGENT", message: { text: texto } }
+        : { recipient: { id: psid }, messaging_type: "RESPONSE", message: { text: texto } }
+    ),
   });
   const json = (await res.json().catch(() => ({}))) as { message_id?: string };
   if (!res.ok) return { ok: false, error: errorMeta(json, "Messenger rechazó el mensaje.") };

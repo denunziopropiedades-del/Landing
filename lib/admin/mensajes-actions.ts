@@ -400,3 +400,95 @@ export async function contarNoLeidos(): Promise<number> {
   const { count, error } = await q;
   return error ? 0 : count ?? 0;
 }
+
+export type ResultadoMasivo = {
+  enviados: number;
+  conEtiqueta: number;
+  saltados: { nombre: string; motivo: string }[];
+  errores: { nombre: string; error: string }[];
+  frenado: string | null;
+};
+
+const SIETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Envío individual a varias conversaciones de Messenger / Instagram a la vez.
+ * - Menos de 24 h desde el último mensaje del cliente: envío normal.
+ * - Entre 24 h y 7 días: con la etiqueta HUMAN_AGENT (respuesta de una persona).
+ * - Más de 7 días: Meta no lo permite; se saltea.
+ * {nombre} se reemplaza por el nombre de pila de cada uno.
+ */
+export async function envioMasivoAction(ids: string[], texto: string): Promise<Resultado<{ resultado: ResultadoMasivo }>> {
+  try {
+    const perfil = await requireRole("administrador", "supervisor", "vendedor");
+    const base = texto.trim().slice(0, 2000);
+    if (!base) throw new AdminActionError("Escribí el mensaje.");
+    const unicos = [...new Set(ids)].slice(0, 300);
+    if (!unicos.length) throw new AdminActionError("Seleccioná al menos una conversación.");
+    const admin = (await getSupabaseAdminClient())!;
+
+    const { data: convs, error } = await admin
+      .from("conversaciones")
+      .select("id, nombre, contacto_id, ultimo_entrante_en, lead_id, canal:mensajes_canales!conversaciones_canal_id_fkey(tipo)")
+      .in("id", unicos);
+    if (error) throw error;
+
+    const res: ResultadoMasivo = { enviados: 0, conEtiqueta: 0, saltados: [], errores: [], frenado: null };
+    for (const c of convs ?? []) {
+      const canal = (Array.isArray(c.canal) ? c.canal[0] : c.canal) as { tipo: string } | null;
+      const nombre = ((c.nombre as string) || "").replace(/^@/, "");
+      const etiqueta = nombre || "Sin nombre";
+      if (!canal || canal.tipo === "whatsapp") {
+        res.saltados.push({ nombre: etiqueta, motivo: "Es de WhatsApp" });
+        continue;
+      }
+      const desde = c.ultimo_entrante_en ? Date.now() - new Date(c.ultimo_entrante_en as string).getTime() : Infinity;
+      if (desde > SIETE_DIAS_MS) {
+        res.saltados.push({ nombre: etiqueta, motivo: "Escribió hace más de 7 días" });
+        continue;
+      }
+      const humanAgent = !dentroDeVentana(c.ultimo_entrante_en as string | null);
+      const pila = nombre.split(/\s+/)[0] || "";
+      const limpio = base.replace(/\{nombre\}/gi, pila).replace(/\s+([,!.?])/g, "$1").trim();
+
+      const envio = await enviarMessenger(c.contacto_id as string, limpio, { humanAgent });
+      if (!envio.ok) {
+        // Sin el permiso aprobado fallan todos igual: se frena para no insistir.
+        if (/código 10|pages_messaging|instagram_manage_messages/i.test(envio.error)) {
+          res.frenado = envio.error;
+          break;
+        }
+        res.errores.push({ nombre: etiqueta, error: envio.error });
+        continue;
+      }
+      const ahora = new Date().toISOString();
+      await admin.from("mensajes").insert({
+        conversacion_id: c.id,
+        direccion: "saliente",
+        tipo: "text",
+        texto: limpio,
+        external_id: envio.externalId,
+        estado: "enviado",
+        enviado_por: perfil.id,
+        enviado_desde: "panel",
+        creado_en: ahora,
+      });
+      await admin
+        .from("conversaciones")
+        .update({ ultimo_texto: limpio.slice(0, 300), ultimo_mensaje_en: ahora, actualizado_en: ahora, no_leidos: 0 })
+        .eq("id", c.id);
+      if (c.lead_id) await admin.from("leads").update({ estado: "contactado", actualizado_en: ahora }).eq("id", c.lead_id).eq("estado", "nuevo");
+      res.enviados++;
+      if (humanAgent) res.conEtiqueta++;
+    }
+    await registrarActividad(perfil, "envio_masivo", "conversacion", null, {
+      seleccionadas: unicos.length,
+      enviados: res.enviados,
+      saltados: res.saltados.length,
+      errores: res.errores.length,
+    });
+    return { ok: true, resultado: res };
+  } catch (err) {
+    return fail(err);
+  }
+}
