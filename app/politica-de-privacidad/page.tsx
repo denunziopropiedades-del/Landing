@@ -41,7 +41,8 @@ export default async function PoliticaDePrivacidadPage() {
             Cuando completás alguno de nuestros formularios (contacto, reserva de un lote, agenda de visita, o un
             formulario de anuncios de Meta/Facebook e Instagram) recopilamos los datos que nos proporcionás
             voluntariamente: nombre, apellido, DNI (solo para reservas), email, teléfono, y el desarrollo o lote de tu
-            interés.
+            interés. Al agendar una visita desde la web también registramos datos técnicos de la conexión (dirección
+            IP, ubicación aproximada y tipo de dispositivo), solo para prevenir reservas falsas o duplicadas.
           </p>
         </section>
 

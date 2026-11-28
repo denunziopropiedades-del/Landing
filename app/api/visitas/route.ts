@@ -4,7 +4,7 @@ import { guardarLeadYContacto } from "@/lib/leads-servidor";
 import { visitaSchema } from "@/lib/schemas";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { NOTA_COORDINACION_VISITA_HTML, NOTA_RESERVA_LOTE_HTML, sendEmail, sendNotificationEmail } from "@/lib/email";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, huellaRequest } from "@/lib/rate-limit";
 import { crearEventoVisita } from "@/lib/google-calendar";
 import { agendaBloqueada } from "@/lib/agenda-bloqueos";
 import { bloqueReprogramarHtml, linkReprogramacion, motivoHorarioNoDisponible } from "@/lib/visitas";
@@ -115,6 +115,13 @@ export async function POST(request: Request) {
       fecha: data.fecha,
       horario: data.horario,
       estado: "pendiente",
+      ...(() => {
+        const h = huellaRequest(request);
+        // Las que agenda el asistente de IA llegan con una IP interna: se marcan como tales.
+        return h.ip.startsWith("asistente-")
+          ? { ip: "Asistente de IA", ubicacion: null, dispositivo: null }
+          : { ip: h.ip, ubicacion: h.ubicacion, dispositivo: h.dispositivo };
+      })(),
     };
     let { data: visita, error } = await supabase
       .from("visitas")

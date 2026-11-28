@@ -7,7 +7,7 @@ const VENTANA_SEGUNDOS_DEFAULT = 60;
 /** Memoria del proceso: solo sirve como límite de único-nodo (fallback sin Upstash). */
 const memoria = new Map<string, { count: number; expiraEn: number }>();
 
-function obtenerIp(request: Request): string {
+export function obtenerIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
   return request.headers.get("x-real-ip") ?? "desconocida";
@@ -65,4 +65,19 @@ export async function checkRateLimit(
       : checkMemoria(clave, limite, ventanaSegundos);
 
   return { success };
+}
+
+/** Datos técnicos de quien hizo el pedido (IP, ubicación aproximada de Vercel y navegador). */
+export function huellaRequest(request: Request): { ip: string; ubicacion: string | null; dispositivo: string | null } {
+  const h = request.headers;
+  const dec = (v: string | null) => {
+    if (!v) return null;
+    try {
+      return decodeURIComponent(v);
+    } catch {
+      return v;
+    }
+  };
+  const ubicacion = [dec(h.get("x-vercel-ip-city")), dec(h.get("x-vercel-ip-country-region")), h.get("x-vercel-ip-country")].filter(Boolean).join(", ");
+  return { ip: obtenerIp(request), ubicacion: ubicacion || null, dispositivo: (h.get("user-agent") || "").slice(0, 300) || null };
 }

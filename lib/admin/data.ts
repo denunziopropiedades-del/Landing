@@ -655,6 +655,9 @@ export async function getVisitas(): Promise<Visita[]> {
     horario: v.horario,
     estado: v.estado,
     googleEventId: v.google_event_id,
+    ip: v.ip ?? null,
+    ubicacion: v.ubicacion ?? null,
+    dispositivo: v.dispositivo ?? null,
   }));
 }
 

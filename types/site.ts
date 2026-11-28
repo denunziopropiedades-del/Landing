@@ -367,6 +367,9 @@ export type Visita = {
   horario: string;
   estado: EstadoVisita;
   googleEventId: string | null;
+  ip?: string | null;
+  ubicacion?: string | null;
+  dispositivo?: string | null;
 };
 
 export type ActividadLog = {
