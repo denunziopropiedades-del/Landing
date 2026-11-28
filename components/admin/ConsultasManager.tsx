@@ -121,10 +121,27 @@ export default function ConsultasManager({
     });
   }, [leads, texto, ordenLeads]);
 
+  // Visitas agendadas desde la misma IP (posibles reservas falsas o duplicadas).
+  const [soloIpRepetida, setSoloIpRepetida] = useState(false);
+  const mismaIp = useMemo(() => {
+    const grupos = new Map<string, Visita[]>();
+    for (const v of visitas) {
+      if (!v.ip || v.ip === "Asistente de IA" || v.ip === "desconocida") continue;
+      grupos.set(v.ip, [...(grupos.get(v.ip) ?? []), v]);
+    }
+    const otras = new Map<string, Visita[]>();
+    for (const lista of grupos.values()) {
+      if (lista.length < 2) continue;
+      for (const v of lista) otras.set(v.id, lista.filter((x) => x.id !== v.id));
+    }
+    return otras;
+  }, [visitas]);
+
   const visitasFiltradas = useMemo(() => {
     let resultado = visitas;
+    if (soloIpRepetida) resultado = resultado.filter((v) => mismaIp.has(v.id));
     if (texto) {
-      resultado = resultado.filter((v) => `${v.nombre} ${v.email} ${v.telefono}`.toLowerCase().includes(texto));
+      resultado = resultado.filter((v) => `${v.nombre} ${v.email} ${v.telefono} ${v.ip ?? ""}`.toLowerCase().includes(texto));
     }
     return [...resultado].sort((a, b) => {
       const valorA = ordenVisitas.campo === "nombre" ? a.nombre.toLowerCase() : a.fecha;
@@ -132,7 +149,7 @@ export default function ConsultasManager({
       const comparacion = valorA < valorB ? -1 : valorA > valorB ? 1 : 0;
       return ordenVisitas.direccion === "asc" ? comparacion : -comparacion;
     });
-  }, [visitas, texto, ordenVisitas]);
+  }, [visitas, texto, ordenVisitas, soloIpRepetida, mismaIp]);
 
   return (
     <div className="space-y-10">
@@ -236,7 +253,13 @@ export default function ConsultasManager({
       </div>
 
       <div>
-        <h2 className="mb-4 font-display text-lg font-bold text-brand-black">Visitas agendadas</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold text-brand-black">Visitas agendadas</h2>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={soloIpRepetida} onChange={(e) => setSoloIpRepetida(e.target.checked)} />
+            Solo IP repetidas ({mismaIp.size})
+          </label>
+        </div>
         {avisoVisita && (
           <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${avisoVisita.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>
             {avisoVisita.texto}
@@ -270,6 +293,18 @@ export default function ConsultasManager({
                   <td className="px-4 py-3">
                     <p>{v.email}</p>
                     <p className="text-brand-black/50">{v.telefono}</p>
+                    {v.ip && (
+                      <p className="mt-1 text-[11px] text-brand-black/50" title={v.dispositivo ?? ""}>
+                        IP {v.ip}
+                        {v.ubicacion ? ` · ${v.ubicacion}` : ""}
+                        {v.dispositivo ? ` · ${/iphone|ipad/i.test(v.dispositivo) ? "iPhone" : /android/i.test(v.dispositivo) ? "Android" : /windows/i.test(v.dispositivo) ? "Windows" : /mac os/i.test(v.dispositivo) ? "Mac" : "Otro"}` : ""}
+                      </p>
+                    )}
+                    {mismaIp.has(v.id) && (
+                      <p className="mt-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                        ⚠ Misma IP que: {mismaIp.get(v.id)!.map((x) => `${x.nombre} (${x.fecha})`).join(", ")}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <select
