@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { AdminActionError, getPerfilActual, requireRole } from "@/lib/admin/auth";
 import { registrarActividad } from "@/lib/admin/activity";
+import { borrarIngresoCaja, sincronizarIngresoCaja } from "@/lib/caja-auto";
 import { cargarAlquileres, type DatosAlquileres } from "@/lib/alquileres-server";
 import { crearLinkPagoAlquiler, isMercadoPagoConfigured } from "@/lib/mercadopago";
 import { hoyIso, mapContrato, mapCuota, nombrePeriodo, punitoriosCalculados, totalCuota, calcularHonorarios } from "@/lib/alquileres";
@@ -494,6 +495,14 @@ export async function crearLiquidacionAction(
         cuotas.map((c) => c.id)
       );
     if (e2) throw e2;
+    // Gastos y flujo de caja: los honorarios de administración entran como ingreso.
+    await sincronizarIngresoCaja(a, {
+      ref: `alq-liq:${liq.id}`,
+      categoria: "Alquileres",
+      monto: comision,
+      moneda: contrato.moneda === "USD" ? "USD" : "ARS",
+      concepto: `Honorarios administración alquiler · ${contrato.direccion} · ${nombrePeriodo(periodo)}`,
+    });
     await registrarActividad(perfil, "crear", "alquiler_liquidacion", liq.id, { neto, contrato: contrato.direccion });
     refrescar();
     return { ok: true, id: liq.id as string };
@@ -526,6 +535,7 @@ export async function eliminarLiquidacionAction(id: string): Promise<R> {
     await a.from("alq_cuotas").update({ liquidacion_id: null }).eq("liquidacion_id", id);
     const { error } = await a.from("alq_liquidaciones").delete().eq("id", id);
     if (error) throw error;
+    await borrarIngresoCaja(a, `alq-liq:${id}`);
     await registrarActividad(perfil, "eliminar", "alquiler_liquidacion", id, {});
     refrescar();
     return { ok: true };
