@@ -24,6 +24,7 @@ import { linkMisCuotas } from "@/lib/mis-cuotas";
 import { sumarMeses } from "@/lib/fecha";
 import { posicionEnBloque, type BloqueManzana } from "@/lib/masterplan";
 import { detalleHonorarioCuota, registrarCobroFacturable } from "@/lib/arca/facturas";
+import { borrarIngresoCaja, sincronizarHonorariosLead, sincronizarIngresoCaja, sincronizarSenaLead } from "@/lib/caja-auto";
 import type { EstadoLead, EstadoLote, EstadoVisita, Rol } from "@/types/site";
 
 type ActionResult = { ok: true; aviso?: string } | { ok: false; error: string };
@@ -1424,6 +1425,7 @@ export async function crearLeadManualAction(_prev: ActionResult | null, formData
     }
 
     guardarContactoDespues(data.id as string);
+    if (importeSena) await sincronizarSenaLead(admin, data.id as string);
     await registrarActividad(actor, "crear", "lead", data.id, {
       origen: "manual",
       ...(manzana ? { manzana } : {}),
@@ -1800,6 +1802,7 @@ export async function actualizarPagoLeadAction(
       })
       .eq("id", id);
     if (error) throw new Error(error.message);
+    await sincronizarSenaLead(admin, id);
     await registrarActividad(actor, "actualizar", "lead", id, {
       ...(await contextoLead(admin, id)),
       numeroTransaccion,
@@ -1841,6 +1844,7 @@ export async function actualizarComisionHonorariosLeadAction(
       })
       .eq("id", id);
     if (error) throw new Error(error.message);
+    await sincronizarHonorariosLead(admin, id);
     await registrarActividad(actor, "actualizar", "lead", id, {
       ...(await contextoLead(admin, id)),
       comisionUsd: comision,
@@ -2048,6 +2052,21 @@ export async function marcarCuotaPagadaAction(
         .eq("id", cuota.lead_id)
         .maybeSingle();
       const honorario = Number(lh?.honorario_cobranza) || 0;
+      // Gastos y flujo de caja: el honorario de gestión de cobranza entra como ingreso.
+      if (lh && honorario > 0) {
+        await sincronizarIngresoCaja(admin, {
+          ref: `cuota:${cuotaId}`,
+          categoria: "Cobranzas",
+          monto: honorario,
+          moneda: lh.honorario_cobranza_moneda === "ARS" ? "ARS" : "USD",
+          medio: medioPago || null,
+          concepto: `Honorarios gestión de cobranza · Cuota ${cuota.numero} · ${`${lh.nombre ?? ""} ${lh.apellido ?? ""}`.trim()}${
+            (lh.proyectos as unknown as { nombre: string } | null)?.nombre ? ` · ${(lh.proyectos as unknown as { nombre: string }).nombre}` : ""
+          }${lh.manzana ? ` · Mz. ${lh.manzana}` : ""}`,
+          leadId: cuota.lead_id,
+          fecha: fechaPago,
+        });
+      }
       if (lh && honorario > 0 && lh.facturar_honorario !== false) {
         const plan = lh.plan_financiacion as { cuotas?: number; moneda?: string } | null;
         const proyecto = (lh.proyectos as unknown as { nombre: string } | null)?.nombre ?? "";
@@ -2136,6 +2155,7 @@ export async function desmarcarCuotaPagadaAction(cuotaId: string): Promise<Actio
       .update({ pagada: false, pagado_en: null, monto_pagado_usd: null, medio_pago: null })
       .eq("id", cuotaId);
     if (error) throw new Error(error.message);
+    await borrarIngresoCaja(admin, `cuota:${cuotaId}`);
     // Si el honorario de esa cuota quedó en borrador sin emitir, se descarta (si ya se emitió, va nota de crédito).
     await admin
       .from("arca_facturas")

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DatosReserva, DocEmitido } from "@/lib/docs-clientes/compartido";
 import { guardarLeadUnificado } from "@/lib/leads";
 import { registrarCobroFacturable } from "@/lib/arca/facturas";
+import { borrarIngresoCaja, sincronizarSenaLead } from "@/lib/caja-auto";
 
 /** Etapas del CRM anteriores al pago: al pagarse la seña la tarjeta pasa a "Pago confirmado". */
 const ESTADOS_ANTERIORES_A_PAGO = ["nuevo", "contactado", "visita_programada", "visita_realizada", "reservado"];
@@ -47,6 +48,13 @@ export async function volcarSenaEnLead(
     return false;
   }
 
+  // Gastos y flujo de caja: la seña entra como ingreso.
+  await sincronizarSenaLead(a, doc.leadId, {
+    monto: Number(pago.importe ?? r.importeReserva) || 0,
+    moneda: r.monedaReserva === "USD" ? "USD" : "ARS",
+    medio: pago.medio,
+  });
+
   // Facturación ARCA: la seña cobrada queda como factura (borrador o emitida, según la configuración).
   await registrarCobroFacturable(a, {
     origen: "sena",
@@ -73,6 +81,7 @@ export async function quitarSenaDeLead(a: SupabaseClient, doc: DocEmitido, numer
     .from("leads")
     .update({ importe_cobrado: null, numero_transaccion: null, medio_pago_sena: null, pago_confirmado_en: null, actualizado_en: new Date().toISOString() })
     .eq("id", doc.leadId);
+  await borrarIngresoCaja(a, `sena-lead:${doc.leadId}`);
 }
 
 /** Etapas en las que una ficha todavía no llegó a "Reservado". */

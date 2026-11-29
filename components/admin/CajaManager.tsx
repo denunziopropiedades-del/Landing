@@ -139,6 +139,7 @@ export default function CajaManager({ movimientos, proyectos }: { movimientos: M
   }
 
   function editar(m: MovimientoCaja) {
+    if (m.automatico && !window.confirm("Este movimiento se cargó solo desde el sistema. Si después se cambia el cobro en su ficha, se vuelve a actualizar. ¿Editarlo igual?")) return;
     setEditando(m.id);
     setForm({
       fecha: m.fecha,
@@ -508,7 +509,17 @@ export default function CajaManager({ movimientos, proyectos }: { movimientos: M
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COLOR_TIPO[m.tipo]}`}>{labelTipo(m.tipo)}</span>
                   </td>
-                  <td className="px-4 py-3">{m.categoria}</td>
+                  <td className="px-4 py-3">
+                    {m.categoria}
+                    {m.automatico && (
+                      <span
+                        title="Cargado solo desde el CRM, Cobranzas, Reservas o Alquileres"
+                        className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                      >
+                        Automático
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     {m.concepto || <span className="text-brand-black/30">—</span>}
                     {m.proyectoNombre && <p className="text-xs text-brand-black/50">{m.proyectoNombre}</p>}
