@@ -31,6 +31,7 @@ import {
   Star,
   Target,
   Users,
+  Wallet,
 } from "lucide-react";
 
 const ICONOS = {
@@ -62,6 +63,7 @@ const ICONOS = {
   Star,
   Target,
   Users,
+  Wallet,
 };
 
 export type IconoNav = keyof typeof ICONOS;

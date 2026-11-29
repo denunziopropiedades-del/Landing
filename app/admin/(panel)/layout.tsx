@@ -48,6 +48,7 @@ const secciones: { titulo: string; items: ItemNav[] }[] = [
   {
     titulo: "Finanzas",
     items: [
+      { href: "/admin/caja", label: "Gastos y flujo de caja", icon: "Wallet", roles: STAFF },
       { href: "/admin/facturacion", label: "Facturación", icon: "DollarSign", roles: STAFF },
       { href: "/admin/arca", label: "ARCA - Facturas", icon: "FileText", roles: STAFF },
       { href: "/admin/comisiones", label: "Calculadora de comisiones", icon: "Calculator", roles: STAFF },
