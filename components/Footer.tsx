@@ -34,6 +34,16 @@ export default function Footer({ textos }: { textos: SiteTextos }) {
             </Link>
           ))}
         </nav>
+        <p className="mb-5">
+          <a
+            href="https://www.tiktok.com/@matulotes"
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-semibold text-white/80 hover:bg-white/20"
+          >
+            Seguinos en TikTok: @matulotes
+          </a>
+        </p>
         <p className="font-semibold uppercase tracking-wide text-white/80">Inmobiliaria</p>
         <p className="font-semibold uppercase tracking-wide text-white/80">De Nunzio Negocios Inmobiliarios</p>
         <p className="mt-1 uppercase tracking-wide text-white/70">Matías De Nunzio · Martillero Público</p>
