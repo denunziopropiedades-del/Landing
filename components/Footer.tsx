@@ -36,12 +36,12 @@ export default function Footer({ textos }: { textos: SiteTextos }) {
         </nav>
         <p className="mb-5">
           <a
-            href="https://www.tiktok.com/@matulotes"
+            href="https://www.tiktok.com/@inmobiliaria.denunzio"
             target="_blank"
             rel="noopener"
             className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-semibold text-white/80 hover:bg-white/20"
           >
-            Seguinos en TikTok: @matulotes
+            Seguinos en TikTok: @inmobiliaria.denunzio
           </a>
         </p>
         <p className="font-semibold uppercase tracking-wide text-white/80">Inmobiliaria</p>
