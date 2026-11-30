@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Bath, BedDouble, Check, Droplets, MapPin, Maximize2, MessageCircle, Ruler, Wheat, Zap } from "lucide-react";
 import PaginaPortal from "@/components/propiedades/PaginaPortal";
 import ConsultaForm from "@/components/propiedades/ConsultaForm";
@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 export default async function PropiedadPage({ params }: { params: Promise<Params> }) {
   const [{ slug }, textos] = await Promise.all([params, getSiteTextos()]);
   const p = await getPropiedadBySlug(slug);
-  if (!p) notFound();
+  // Propiedad dada de baja u oculta: en vez de error 404, lleva al listado de propiedades.
+  if (!p) redirect("/comprar");
 
   const rural = esRural(p.tipo);
   const partido = getPartido(p.partido);
