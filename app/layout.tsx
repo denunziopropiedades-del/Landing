@@ -84,6 +84,7 @@ const realEstateSchema = {
   "@context": "https://schema.org",
   "@type": "RealEstateAgent",
   name: "De Nunzio Negocios Inmobiliarios",
+  sameAs: ["https://www.tiktok.com/@inmobiliaria.denunzio"],
   description:
     "De Nunzio Negocios Inmobiliarios — casas, departamentos y campos en venta y alquiler, y lotes con escritura, en los partidos del Departamento Judicial La Plata.",
   url: SITE_URL,

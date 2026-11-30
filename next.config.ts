@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // "Proyectos" pasó a llamarse "Desarrollos": los links viejos (anuncios, WhatsApp) siguen funcionando.
   async redirects() {
     return [
+      { source: "/desarrollos/arroyos-de-san-vicente", destination: "/desarrollos/arroyos-de-san-vicente-lotes-en-venta-con-excelente-ubicacion-en-zona-sur", permanent: true },
+      { source: "/proyectos/arroyos-de-san-vicente", destination: "/desarrollos/arroyos-de-san-vicente-lotes-en-venta-con-excelente-ubicacion-en-zona-sur", permanent: true },
       { source: "/proyectos", destination: "/desarrollos", permanent: true },
       { source: "/proyectos/:slug", destination: "/desarrollos/:slug", permanent: true },
       // SEO: el dominio viejo de Vercel redirige al dominio propio para que Google no vea dos sitios iguales.
