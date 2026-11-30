@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import Navbar, { NAV_LINKS_PROYECTO } from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import Banners from "@/components/Banners";
@@ -70,9 +70,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 export default async function ProyectoPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
   const proyecto = await getProyectoBySlug(slug);
-  if (!proyecto) notFound();
-  // Un desarrollo despublicado no da error 404: lleva al listado de desarrollos (mejor para Google y para el visitante).
-  if (!proyecto.publicado) redirect("/desarrollos");
+  // Desarrollo despublicado o inexistente: en vez de error 404, redirección permanente al listado de desarrollos.
+  if (!proyecto || !proyecto.publicado) permanentRedirect("/desarrollos");
 
   const [lotes, promocion, financiacion, galeria, progreso, testimonios, faqs, novedades, banners, textos, combo] =
     await Promise.all([
