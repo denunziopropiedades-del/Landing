@@ -32,22 +32,24 @@ export async function completar(opts: {
   mensajes: MensajeLLM[];
   herramientas?: Herramienta[];
   maxTokens?: number;
-}): Promise<{ mensaje: Extract<MensajeLLM, { role: "assistant" }>; tokens: number }> {
+  /** "none" obliga a contestar con texto (sin herramientas). */
+  toolChoice?: "auto" | "none";
+}): Promise<{ mensaje: Extract<MensajeLLM, { role: "assistant" }>; tokens: number; fin: string | null }> {
   const res = await fetch(URL_GATEWAY, {
     method: "POST",
     headers: { Authorization: `Bearer ${opts.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: opts.modelo,
       messages: opts.mensajes,
-      ...(opts.herramientas?.length ? { tools: opts.herramientas, tool_choice: "auto" } : {}),
-      max_tokens: opts.maxTokens ?? 900,
+      ...(opts.herramientas?.length ? { tools: opts.herramientas, tool_choice: opts.toolChoice ?? "auto" } : {}),
+      max_tokens: opts.maxTokens ?? 1500,
       temperature: 0.5,
       // Caché automática: la parte fija (datos del negocio y catálogo) se cobra mucho menos.
       providerOptions: { gateway: { caching: "auto" } },
     }),
   });
   const json = (await res.json().catch(() => ({}))) as {
-    choices?: { message?: { content?: string | null; tool_calls?: LlamadaHerramienta[] } }[];
+    choices?: { finish_reason?: string; message?: { content?: string | { type?: string; text?: string }[] | null; tool_calls?: LlamadaHerramienta[] } }[];
     usage?: { total_tokens?: number };
     error?: { message?: string } | string;
   };
@@ -56,8 +58,11 @@ export async function completar(opts: {
     throw new Error(`IA: ${msg ?? res.statusText}`);
   }
   const m = json.choices?.[0]?.message ?? {};
+  // Algunos modelos devuelven el texto en partes: se unen.
+  const contenido = Array.isArray(m.content) ? m.content.map((p) => p?.text ?? "").join("") : (m.content ?? null);
   return {
-    mensaje: { role: "assistant", content: m.content ?? null, ...(m.tool_calls?.length ? { tool_calls: m.tool_calls } : {}) },
+    mensaje: { role: "assistant", content: contenido, ...(m.tool_calls?.length ? { tool_calls: m.tool_calls } : {}) },
     tokens: json.usage?.total_tokens ?? 0,
+    fin: json.choices?.[0]?.finish_reason ?? null,
   };
 }
