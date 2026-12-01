@@ -251,7 +251,7 @@ function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: Fir
   }
   // Firma y sello del martillero sobre su línea.
   try {
-    doc.image(FIRMA_MARTILLERO, 383, y - 86, { fit: [110, 130], align: "center" });
+    doc.image(FIRMA_MARTILLERO, 392, y - 66, { fit: [90, 100], align: "center" });
   } catch {
     /* sin imagen: queda la línea */
   }
