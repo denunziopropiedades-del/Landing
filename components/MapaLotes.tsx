@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, Maximize2, MessageCircle, Minus, Plus, RotateCcw, X } from "lucide-react";
 import type { EstadoLote, Lote } from "@/types/site";
+import PesosBlue from "@/components/PesosBlue";
 import { formatUsd } from "@/lib/utils";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { useSeleccionLotes } from "@/components/SeleccionLotesContext";
@@ -124,6 +125,7 @@ export default function MapaLotes({
         {seleccionado.superficieM2} m² ({seleccionado.dimensiones})
       </p>
       {mostrarPrecios && <p className="mt-2 font-display text-lg font-bold text-brand-green-700">{formatUsd(seleccionado.precioUsd)}</p>}
+      {mostrarPrecios && <PesosBlue usd={seleccionado.precioUsd} detalle={false} />}
       <span
         className="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
         style={{ backgroundColor: COLOR_ESTADO[seleccionado.estado] }}
