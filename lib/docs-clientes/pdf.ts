@@ -232,15 +232,30 @@ function sello(doc: Doc, cx: number, cy: number) {
 }
 
 /** Líneas de firma con el sello de matrícula en el medio. */
-function firmas(doc: Doc, izquierda: string, derecha: string) {
+export type FirmaCliente = { png: Buffer; fecha: string; email: string | null };
+
+function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: FirmaCliente | null) {
   asegurarEspacio(doc, 118);
   doc.y += 70;
   const y = doc.y;
+  if (izquierda && firmaCliente) {
+    // Firma manuscrita del cliente estampada sobre su línea de firma.
+    try {
+      doc.image(firmaCliente.png, 82, y - 64, { fit: [150, 60], align: "center", valign: "bottom" });
+    } catch {
+      /* imagen inválida: se deja la línea en blanco */
+    }
+  }
   doc.lineWidth(0.6).strokeColor(GRIS);
   if (izquierda) doc.moveTo(80, y).lineTo(235, y).stroke();
   doc.moveTo(360, y).lineTo(515, y).stroke();
   doc.font("Times-Roman").fontSize(8.5).fillColor(GRIS);
   if (izquierda) doc.text(izquierda, 70, y + 5, { width: 175, align: "center" });
+  if (izquierda && firmaCliente) {
+    const f = new Date(firmaCliente.fecha).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" });
+    doc.font("Times-Italic").fontSize(7).fillColor(GRIS).text(`Firmado electrónicamente el ${f} hs${firmaCliente.email ? ` · código verificado en ${firmaCliente.email}` : ""}`, 60, y + 17, { width: 195, align: "center" });
+    doc.font("Times-Roman").fontSize(8.5).fillColor(GRIS);
+  }
   doc.text(derecha, 350, y + 5, { width: 175, align: "center" });
   sello(doc, CENTRO, y - 18);
   doc.x = IZQ;
@@ -261,7 +276,7 @@ function pies(doc: Doc) {
 }
 
 /** Genera el PDF definitivo de una reserva o certificado, con QR de verificación. */
-export async function generarPdfDocumento(d: DocEmitido): Promise<Buffer> {
+export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCliente | null): Promise<Buffer> {
   const PDFDocument = (await import("pdfkit")).default;
   const doc = new PDFDocument({
     size: "A4",
@@ -303,7 +318,7 @@ export async function generarPdfDocumento(d: DocEmitido): Promise<Buffer> {
     titulo(doc, "Condiciones");
     parrafos(doc, r.condiciones, true);
 
-    firmas(doc, `${d.clienteNombre}${d.clienteDni ? ` · DNI ${d.clienteDni}` : ""}`, firmaInmobiliaria);
+    firmas(doc, `${d.clienteNombre}${d.clienteDni ? ` · DNI ${d.clienteDni}` : ""}`, firmaInmobiliaria, firmaCliente);
   } else if (d.tipo === "autorizacion_venta") {
     const a = d.datos as DatosAutorizacionVenta;
     titulo(doc, "Propietario");
@@ -326,7 +341,7 @@ export async function generarPdfDocumento(d: DocEmitido): Promise<Buffer> {
     titulo(doc, "Cláusulas");
     parrafos(doc, a.clausulas, false);
 
-    firmas(doc, `${d.clienteNombre} · Propietario`, firmaInmobiliaria);
+    firmas(doc, `${d.clienteNombre} · Propietario`, firmaInmobiliaria, firmaCliente);
   } else {
     const ld = d.datos as DatosLibreDeuda;
     titulo(doc, "Certificación");

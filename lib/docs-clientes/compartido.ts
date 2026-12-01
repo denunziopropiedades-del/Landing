@@ -73,6 +73,8 @@ export type DocEmitido = {
   aceptaHabilitada: boolean;
   venceEn: string | null;
   pdfPath: string | null;
+  /** PDF con la firma manuscrita del cliente estampada (después de aceptar). */
+  pdfFirmadoPath?: string | null;
   pdfSha256: string | null;
   emitidoEn: string;
   emitidoPorEmail: string | null;
@@ -106,6 +108,7 @@ export const mapDoc = (r: any): DocEmitido => ({
   aceptaHabilitada: !!r.acepta_habilitada,
   venceEn: r.vence_en ?? null,
   pdfPath: r.pdf_path ?? null,
+  pdfFirmadoPath: r.pdf_firmado_path ?? null,
   pdfSha256: r.pdf_sha256 ?? null,
   emitidoEn: r.emitido_en,
   emitidoPorEmail: r.emitido_por_email ?? null,
