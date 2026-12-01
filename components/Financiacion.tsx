@@ -156,7 +156,7 @@ export default function Financiacion({
               <dl className="space-y-3 text-brand-black">
                 <div className="flex items-center justify-between border-b border-black/5 pb-2.5">
                   <dt className="text-sm text-brand-black/60">Precio de contado (precio final)</dt>
-                  <dd className="text-right font-semibold">{formatUsd(lote.precioUsd)}<PesosBlue usd={lote.precioUsd} detalle={false} /></dd>
+                  <dd className="text-right font-semibold">{formatUsd(lote.precioUsd)}<PesosBlue usd={lote.precioUsd} detalle={false} className="items-end" /></dd>
                 </div>
                 <div className="flex items-center justify-between border-b border-black/5 pb-2.5">
                   <dt className="text-sm text-brand-black/60">Anticipo</dt>
@@ -171,7 +171,7 @@ export default function Financiacion({
                   <dd className="font-display text-3xl font-extrabold text-brand-green-700">
                     {formatUsd(planFijo.valorCuota)}
                     <span className="ml-1 text-sm font-normal text-brand-black/50">/mes</span>
-                    <PesosBlue usd={planFijo.valorCuota} className="text-right font-sans" />
+                    <PesosBlue usd={planFijo.valorCuota} className="items-end" />
                   </dd>
                 </div>
               </dl>
@@ -180,7 +180,7 @@ export default function Financiacion({
                 <dl className="space-y-3 text-brand-black">
                   <div className="flex items-center justify-between border-b border-black/5 pb-2.5">
                     <dt className="text-sm text-brand-black/60">Precio de contado (precio final)</dt>
-                    <dd className="text-right font-semibold">{formatUsd(lote.precioUsd)}<PesosBlue usd={lote.precioUsd} detalle={false} /></dd>
+                    <dd className="text-right font-semibold">{formatUsd(lote.precioUsd)}<PesosBlue usd={lote.precioUsd} detalle={false} className="items-end" /></dd>
                   </div>
                   <div className="flex items-center justify-between border-b border-black/5 pb-2.5">
                     <dt className="text-sm text-brand-black/60">Anticipo ({anticipoPct}%)</dt>
