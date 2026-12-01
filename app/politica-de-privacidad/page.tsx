@@ -24,7 +24,7 @@ export default async function PoliticaDePrivacidadPage() {
           <h2 className="font-display text-xl font-bold text-brand-black">Responsable</h2>
           <p className="mt-2">
             Este sitio es operado por <strong>Inmobiliaria De Nunzio Negocios Inmobiliarios</strong> (Matías De Nunzio,
-            Martillero Público), en adelante &ldquo;Matu Lotes&rdquo;. Ante cualquier consulta sobre esta política o tus datos personales,
+            Martillero Público), en adelante &ldquo;De Nunzio Negocios Inmobiliarios&rdquo;. Ante cualquier consulta sobre esta política o tus datos personales,
             podés escribirnos{textos.email ? (
               <>
                 {" "}a <strong>{textos.email}</strong>

@@ -57,7 +57,7 @@ function activo(pathname: string, href: string) {
 
 export default function Navbar({
   numero,
-  marca = "Matu Lotes",
+  marca = "De Nunzio Negocios Inmobiliarios",
   links = NAV_LINKS_PORTAL,
   logoHref = "/",
 }: {

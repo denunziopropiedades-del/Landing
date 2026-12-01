@@ -173,8 +173,8 @@ export function armarHtmlNewsletter(c: ContenidoNewsletter, d: { nombre: string;
   <div style="background: #f4f4f1; padding: 24px 12px; font-family: Arial, Helvetica, sans-serif;">
     <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden;">
       <div style="padding: 18px 24px; background: #0f1f17; color: #ffffff;">
-        <span style="font-weight: bold; letter-spacing: 1px;">MATULOTES</span>
-        <span style="color: #d4b46a; font-size: 12px;"> · De Nunzio Negocios Inmobiliarios</span>
+        <span style="font-weight: bold; letter-spacing: 1px;">DE NUNZIO</span>
+        <span style="color: #d4b46a; font-size: 12px;"> · Negocios Inmobiliarios</span>
       </div>
       ${
         c.imagenUrl

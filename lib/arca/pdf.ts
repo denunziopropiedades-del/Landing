@@ -67,7 +67,7 @@ export async function generarFacturaPdf(f: Factura, config: ConfigArca): Promise
 
   // ---------- Cabecera ----------
   doc.rect(0, 0, W, 96).fill(NEGRO);
-  doc.font("Helvetica-Bold").fontSize(22).fillColor("#ffffff").text("MATULOTES", M, 28, { characterSpacing: 3, lineBreak: false });
+  doc.font("Helvetica-Bold").fontSize(22).fillColor("#ffffff").text("DE NUNZIO", M, 28, { characterSpacing: 3, lineBreak: false });
   doc.font("Helvetica").fontSize(7.5).fillColor(DORADO).text(config.nombreFantasia.toUpperCase(), M, 56, { characterSpacing: 1.8, lineBreak: false });
 
   // Letra C arriba y al centro (RG 1415).

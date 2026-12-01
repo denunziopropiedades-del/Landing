@@ -35,7 +35,7 @@ export default async function BajaNewsletterPage({
     <main className="min-h-screen bg-brand-cream">
       <header className="bg-brand-black py-10 text-center text-white">
         <Link href="/" className="text-xs font-semibold uppercase tracking-widest text-brand-gold-400">
-          Matu Lotes
+          De Nunzio Negocios Inmobiliarios
         </Link>
         <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Promociones por email</h1>
       </header>

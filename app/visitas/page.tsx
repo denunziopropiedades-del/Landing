@@ -55,7 +55,7 @@ export default async function VisitasPage({ searchParams }: { searchParams: Prom
     <main className="min-h-screen bg-brand-cream">
       <header className="bg-brand-black px-4 pb-8 pt-7 text-center text-white">
         <Link href="/" className="text-xs font-semibold uppercase tracking-widest text-brand-gold-400">
-          Matu Lotes
+          De Nunzio Negocios Inmobiliarios
         </Link>
         <h1 className="mt-2 font-display text-[28px] font-bold leading-tight">
           {propiedad ? "Agendá tu visita" : opciones.length === 1 ? `Visitá ${opciones[0].nombre}` : "Agendá tu visita"}

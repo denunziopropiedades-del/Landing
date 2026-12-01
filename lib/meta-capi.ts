@@ -128,7 +128,7 @@ export async function enviarEtapaCrm(e: EventoCrm): Promise<void> {
         event_time: Math.floor(Date.now() / 1000),
         action_source: "system_generated",
         user_data: userData,
-        custom_data: { event_source: "crm", lead_event_source: "Matu Lotes CRM" },
+        custom_data: { event_source: "crm", lead_event_source: "De Nunzio Negocios Inmobiliarios CRM" },
       },
     ],
   };

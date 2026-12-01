@@ -138,7 +138,7 @@ export async function GET(request: Request) {
   ];
   const encabezado = () => {
     doc.rect(0, 0, W, 54).fill("#1a1a1a");
-    doc.font("Helvetica-Bold").fontSize(15).fillColor("#ffffff").text("MATULOTES", M, 14, { characterSpacing: 2, lineBreak: false });
+    doc.font("Helvetica-Bold").fontSize(15).fillColor("#ffffff").text("DE NUNZIO", M, 14, { characterSpacing: 2, lineBreak: false });
     doc.font("Helvetica").fontSize(7).fillColor("#EF9F27").text(config.nombreFantasia.toUpperCase(), M, 33, { characterSpacing: 1.5, lineBreak: false });
     doc.font("Helvetica-Bold").fontSize(11).fillColor("#ffffff").text("Detalle de facturas ARCA", W / 2, 16, { width: W / 2 - M, align: "right" });
     doc.font("Helvetica").fontSize(8).fillColor("#B4B2A9").text(

@@ -280,8 +280,8 @@ export default function NewsletterManager({
         <div className="overflow-hidden rounded-2xl bg-[#f4f4f1] p-3">
           <div className="overflow-hidden rounded-xl bg-white">
             <div className="bg-[#0f1f17] px-4 py-3 text-sm text-white">
-              <b className="tracking-wider">MATULOTES</b>
-              <span className="text-xs text-[#d4b46a]"> · De Nunzio Negocios Inmobiliarios</span>
+              <b className="tracking-wider">DE NUNZIO</b>
+              <span className="text-xs text-[#d4b46a]"> · Negocios Inmobiliarios</span>
             </div>
             {imagenUrl ? (
               // eslint-disable-next-line @next/next/no-img-element

@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Matu Lotes — Admin",
+  title: "De Nunzio Negocios Inmobiliarios — Admin",
   manifest: "/admin.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Matu Lotes Admin",
+    title: "De Nunzio Negocios Inmobiliarios Admin",
   },
   icons: {
     icon: [{ url: "/iconos/icono-192.png", sizes: "192x192", type: "image/png" }],

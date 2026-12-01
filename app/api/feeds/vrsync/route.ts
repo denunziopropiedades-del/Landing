@@ -18,7 +18,7 @@ const CONTACTO_TEXTO = [
   "11-6136-5523",
   SITE_URL,
   "",
-  "MATULOTES | De Nunzio Negocios Inmobiliarios",
+  "De Nunzio Negocios Inmobiliarios",
   "Martillero Público y Corredor Inmobiliario · Mat. 7886",
 ].join("\n");
 
