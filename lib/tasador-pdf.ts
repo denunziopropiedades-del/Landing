@@ -1,4 +1,5 @@
 import { INSTITUCION, fechaAr } from "@/lib/docs-clientes/compartido";
+import { FIRMA_MARTILLERO_PNG_B64 } from "@/lib/docs-clientes/firma-martillero";
 import { nombrePartido } from "@/lib/zonas";
 import {
   TIPOS_TASADOR,
@@ -203,13 +204,19 @@ export async function generarPdfTasacion(t: Tasacion): Promise<Buffer> {
     `De acuerdo con el análisis realizado, el valor de mercado estimado del inmueble es de ${usd(inf.central)}, dentro de un rango de ${usd(inf.minimo)} a ${usd(inf.maximo)}. Se recomienda publicarlo en ${usd(inf.publicacion)}. Esta tasación es una estimación profesional de valor a la fecha indicada, sujeta a la inspección del inmueble y a la verificación de su documentación; no constituye pericia judicial.`
   );
 
-  espacio(80);
-  doc.moveDown(2.2);
+  espacio(150);
+  doc.moveDown(5.5);
   const yFirma = doc.y;
+  // Firma y sello del martillero sobre la línea de firma.
+  try {
+    doc.image(Buffer.from(FIRMA_MARTILLERO_PNG_B64, "base64"), 395, yFirma - 66, { fit: [90, 100], align: "center" });
+  } catch {
+    /* sin imagen: queda la línea */
+  }
   doc.moveTo(345, yFirma).lineTo(535, yFirma).strokeColor("#888888").lineWidth(0.6).stroke();
   doc.fontSize(9).fillColor(TEXTO).font("Helvetica-Bold").text(INSTITUCION.titular, 345, yFirma + 5, { width: 190, align: "center" });
   doc.font("Helvetica").fillColor(GRIS).fontSize(8.5).text(`${INSTITUCION.titulo}`, 345, doc.y, { width: 190, align: "center" });
-  doc.text(INSTITUCION.matricula, 345, doc.y, { width: 190, align: "center" });
+  doc.text(INSTITUCION.matricula.replace(/^Matr[ií]cula\s*(COL\s*)?/i, "Mat. "), 345, doc.y, { width: 190, align: "center" });
   doc.text(fecha, 50, yFirma + 5, { width: 200 });
 
   return aBuffer(doc);
