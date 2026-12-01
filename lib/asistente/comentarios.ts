@@ -59,6 +59,12 @@ export async function abrirCharlaDesdeComentario(supabase: SupabaseClient, comen
     error = err instanceof Error ? err.message : "error";
   }
 
+  if (!texto) {
+    // Si la IA no contestó, igual se abre la charla con un mensaje básico.
+    const pila = red === "instagram" ? nombre : nombre.split(/\s+/)[0];
+    texto = `¡Hola${pila ? ` ${pila}` : ""}! Gracias por tu comentario 😊 Te paso la info por acá. ¿Qué te gustaría saber: precio, ubicación o formas de pago?`;
+    error = null;
+  }
   if (texto) {
     const envio = await responderEnPrivado(comentarioId, texto);
     if (!envio.ok) error = envio.error;

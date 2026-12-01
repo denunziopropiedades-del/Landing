@@ -394,7 +394,24 @@ export async function generarRespuesta(opts: {
     const r = await completar({ token: opts.token, modelo: opts.cfg.modelo || MODELO_POR_DEFECTO, mensajes, herramientas: HERRAMIENTAS });
     tokens += r.tokens;
     mensajes.push(r.mensaje);
-    if (!r.mensaje.tool_calls?.length) return { texto: (r.mensaje.content ?? "").trim(), acciones: ctx.acciones, tokens };
+    if (!r.mensaje.tool_calls?.length) {
+      const texto = (r.mensaje.content ?? "").trim();
+      if (texto) return { texto, acciones: ctx.acciones, tokens };
+      // Vino vacía: se le pide de nuevo que escriba la respuesta, sin herramientas.
+      mensajes.pop();
+      const r2 = await completar({
+        token: opts.token,
+        modelo: opts.cfg.modelo || MODELO_POR_DEFECTO,
+        mensajes: [...mensajes, { role: "user", content: "[Sistema] Escribí ahora tu respuesta al cliente, en texto, en español." }],
+        herramientas: HERRAMIENTAS,
+        toolChoice: "none",
+        maxTokens: 2000,
+      });
+      tokens += r2.tokens;
+      const texto2 = (r2.mensaje.content ?? "").trim();
+      if (!texto2) console.error("Asistente: respuesta vacía", { fin: r.fin, fin2: r2.fin });
+      return { texto: texto2, acciones: ctx.acciones, tokens };
+    }
     for (const tc of r.mensaje.tool_calls) {
       let args: Record<string, unknown> = {};
       try {
