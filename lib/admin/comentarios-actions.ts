@@ -95,3 +95,70 @@ export async function contarComentariosPendientes(): Promise<number> {
   const { count } = await admin.from("comentarios").select("id", { count: "exact", head: true }).eq("atendido", false);
   return count ?? 0;
 }
+
+export type ResultadoVarios = { enviados: number; saltados: string[]; errores: { autor: string; error: string }[] };
+
+const SIETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Responde varios comentarios a la vez, uno por uno (cada persona recibe su propio mensaje).
+ * {nombre} se reemplaza por el nombre de pila. Por privado Meta permite un mensaje por comentario
+ * y solo dentro de los 7 días.
+ */
+export async function responderVariosAction(ids: string[], texto: string, modo: "privado" | "publico"): Promise<Resultado<{ resultado: ResultadoVarios }>> {
+  try {
+    const perfil = await requireRole(...ROLES);
+    const base = texto.trim().slice(0, 2000);
+    if (!base) throw new AdminActionError("Escribí la respuesta.");
+    const unicos = [...new Set(ids)].slice(0, 200);
+    if (!unicos.length) throw new AdminActionError("Seleccioná al menos un comentario.");
+    const admin = (await getSupabaseAdminClient())!;
+    const { data: filas, error } = await admin
+      .from("comentarios")
+      .select("id, red, comentario_id, autor_nombre, creado_en, atendido")
+      .in("id", unicos);
+    if (error) throw error;
+
+    const res: ResultadoVarios = { enviados: 0, saltados: [], errores: [] };
+    for (const c of filas ?? []) {
+      const autor = ((c.autor_nombre as string) || "Usuario").replace(/^@/, "");
+      if (c.atendido) {
+        res.saltados.push(`${autor} (ya respondido)`);
+        continue;
+      }
+      if (modo === "privado" && Date.now() - new Date(c.creado_en as string).getTime() > SIETE_DIAS_MS) {
+        res.saltados.push(`${autor} (comentó hace más de 7 días)`);
+        continue;
+      }
+      const pila = c.red === "instagram" ? autor : autor.split(/\s+/)[0];
+      const limpio = base.replace(/\{nombre\}/gi, pila).replace(/\s+([,!.?])/g, "$1").trim();
+      const r =
+        modo === "privado"
+          ? await responderEnPrivado(c.comentario_id as string, limpio)
+          : await responderEnPublico(c.red as "facebook" | "instagram", c.comentario_id as string, limpio);
+      if (!r.ok) {
+        res.errores.push({ autor, error: r.error });
+        await admin.from("comentarios").update({ error: r.error.slice(0, 500) }).eq("id", c.id);
+        continue;
+      }
+      await admin
+        .from("comentarios")
+        .update({
+          atendido: true,
+          respuesta: limpio,
+          respuesta_privada: modo === "privado",
+          respondido_en: new Date().toISOString(),
+          respondido_por: perfil.id,
+          error: null,
+        })
+        .eq("id", c.id);
+      res.enviados++;
+    }
+    await registrarActividad(perfil, "responder_comentarios_varios", "comentario", null, { modo, ...res, errores: res.errores.length });
+    return { ok: true, resultado: res };
+  } catch (err) {
+    if (err instanceof AdminActionError) return { ok: false, error: err.message };
+    console.error(err);
+    return { ok: false, error: "No se pudo responder." };
+  }
+}
