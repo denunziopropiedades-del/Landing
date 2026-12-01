@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Los logos se pueden usar desde otras herramientas (redes, editores) sin bloqueo del navegador.
+  async headers() {
+    return [{ source: "/iconos/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] }];
+  },
   // Panel de inscripciones de la preventa (página estática en public/preventa/panel.html, con clave propia).
   async rewrites() {
     return [{ source: "/preventa/panel", destination: "/preventa/panel.html" }];
