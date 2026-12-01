@@ -31,7 +31,7 @@ export const siteTextosSeed: SiteTextos = {
   whatsappMensajeDefault: "Hola, me interesa recibir información.",
   telefonoOficina: "11-6136-5523",
   email: "denunziopropiedades@gmail.com",
-  instagram: "https://instagram.com/matulotes",
+  instagram: "https://www.instagram.com/matulotes",
   facebook: "https://www.facebook.com/profile.php?id=61582453469204",
   youtube: "https://www.youtube.com/@inmobiliaria.denunzio",
 };
