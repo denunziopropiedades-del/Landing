@@ -20,6 +20,26 @@ function secretValido(recibido: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// El script de Gmail se identifica con el token de la propia cuenta de Google (sin claves guardadas).
+const CUENTAS_GMAIL = (process.env.PORTALES_CUENTAS ?? "denunziopropiedades@gmail.com")
+  .split(",")
+  .map((x) => x.trim().toLowerCase())
+  .filter(Boolean);
+
+async function cuentaGoogleValida(idToken: unknown): Promise<boolean> {
+  if (typeof idToken !== "string" || idToken.length < 50) return false;
+  try {
+    const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!res.ok) return false;
+    const info = (await res.json()) as { email?: string; email_verified?: string | boolean; iss?: string; exp?: string };
+    const verificado = info.email_verified === true || info.email_verified === "true";
+    const emisor = info.iss === "https://accounts.google.com" || info.iss === "accounts.google.com";
+    return verificado && emisor && !!info.email && CUENTAS_GMAIL.includes(info.email.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function portalDe(remitente: string, asunto: string, cuerpo: string): "argenprop" | "zonaprop" | "mercadolibre" | null {
   const t = `${remitente} ${asunto} ${cuerpo.slice(0, 3000)}`.toLowerCase();
   if (t.includes("argenprop")) return "argenprop";
@@ -63,14 +83,16 @@ async function extraer(token: string, asunto: string, cuerpo: string): Promise<E
 }
 
 export async function POST(request: Request) {
-  let body: { secret?: string; id?: string; remitente?: string; asunto?: string; cuerpo?: string; fecha?: string };
+  let body: { secret?: string; idToken?: string; id?: string; remitente?: string; asunto?: string; cuerpo?: string; fecha?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
-  if (!secretValido(String(body.secret ?? request.headers.get("x-portales-secret") ?? ""))) {
-    return NextResponse.json({ error: "Secreto inválido" }, { status: 401 });
+  const autorizado =
+    secretValido(String(body.secret ?? request.headers.get("x-portales-secret") ?? "")) || (await cuentaGoogleValida(body.idToken));
+  if (!autorizado) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const idMail = String(body.id ?? "").slice(0, 120);
   const asunto = String(body.asunto ?? "").slice(0, 500);
