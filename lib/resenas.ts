@@ -96,8 +96,8 @@ export async function destinatariosPendientes(a: SupabaseClient, soloVisitas: bo
     ];
     for (const [tabla, colMail, colNombre] of fuentes) {
       let q = a.from(tabla).select(`${colMail},${colNombre}`).not(colMail, "is", null);
-      // A las consultas se les pide la reseña recién 3 días después, para que ya hayan sido atendidas.
-      if (tabla === "leads") q = q.lt("creado_en", new Date(Date.now() - 3 * 864e5).toISOString());
+      // A las consultas se les pide la reseña recién 10 días después, para que ya hayan sido atendidas.
+      if (tabla === "leads") q = q.lt("creado_en", new Date(Date.now() - 10 * 864e5).toISOString());
       const { data, error } = await q;
       const filas = error ? (await a.from(tabla).select(colMail).not(colMail, "is", null)).data : data;
       for (const f of (filas ?? []) as unknown as Record<string, string>[]) lista.push({ email: f[colMail], nombre: f[colNombre] ?? "", origen: tabla });

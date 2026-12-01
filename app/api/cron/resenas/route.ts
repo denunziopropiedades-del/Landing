@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 /**
- * Pedido de reseñas por mail (una sola vez por persona): visitas ya realizadas, clientes y consultas con más de 3 días.
+ * Pedido de reseñas por mail (una sola vez por persona): visitas ya realizadas, clientes y consultas con más de 10 días.
  * Corre todos los días; manda hasta 90 por día (límite diario del proveedor de mails).
  * `?ver=1` solo cuenta los pendientes sin enviar.
  */
