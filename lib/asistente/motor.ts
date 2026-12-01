@@ -613,6 +613,11 @@ export async function correrSeguimientos(supabase: SupabaseClient, tokenPedido: 
         if (texto) {
           if (cfg.modo === "automatico") error = await enviarComoAsistente(supabase, conv, texto);
           else await supabase.from("conversaciones").update({ borrador_ia: texto, borrador_en: new Date().toISOString() }).eq("id", c.id);
+          // Meta todavía no aprobó Messenger/Instagram: el seguimiento queda como sugerencia para copiar.
+          if (error && conv.canal.tipo !== "whatsapp" && /código 10|pages_messaging|instagram_manage_messages/i.test(error)) {
+            await supabase.from("conversaciones").update({ borrador_ia: texto, borrador_en: new Date().toISOString() }).eq("id", c.id);
+            error = null;
+          }
         }
       } else if (cfg.seguimiento_plantilla && conv.canal.tipo === "whatsapp") {
         // Fuera de las 24 h solo se puede escribir con una plantilla aprobada.
