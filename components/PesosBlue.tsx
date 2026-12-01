@@ -37,7 +37,7 @@ export default function PesosBlue({
     };
   }, []);
   if (!usd || usd <= 0 || !dolar) return null;
-  const hora = new Date(dolar.fecha).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
+  const hora = new Date(dolar.fecha).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const oscuro = tono === "oscuro";
   return (
     <span className={`mt-1.5 flex flex-col items-start gap-0.5 font-sans ${className}`}>
