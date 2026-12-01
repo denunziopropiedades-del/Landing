@@ -43,15 +43,15 @@ export default function PesosBlue({
     <span className={`mt-1.5 flex flex-col items-start gap-0.5 font-sans ${className}`}>
       <span
         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-bold leading-none ring-1 ${
-          oscuro ? "bg-white/10 text-white ring-white/20" : "bg-emerald-50 text-emerald-800 ring-emerald-200"
+          oscuro ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/50" : "bg-emerald-50 text-emerald-800 ring-emerald-200"
         }`}
         title={`Dólar blue venta $ ${dolar.venta.toLocaleString("es-AR")} (DolarHoy, ${hora} hs)`}
       >
-        <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider ${oscuro ? "bg-white/20" : "bg-emerald-600 text-white"}`}>ARS</span>
+        <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider ${oscuro ? "bg-emerald-500 text-white" : "bg-emerald-600 text-white"}`}>ARS</span>
         {pesos(usd * dolar.venta)}
       </span>
       {detalle && (
-        <span className={`pl-1 text-[10px] font-medium ${oscuro ? "text-white/55" : "text-brand-black/45"}`}>
+        <span className={`pl-1 text-[10px] font-medium ${oscuro ? "text-emerald-200/70" : "text-brand-black/45"}`}>
           Dólar blue {pesos(dolar.venta)} · DolarHoy {hora} hs
         </span>
       )}
