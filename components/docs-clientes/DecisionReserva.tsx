@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import PadFirma from "@/components/docs-clientes/PadFirma";
 
 type Props = {
   token: string;
@@ -21,6 +22,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
   const [codigo, setCodigo] = useState("");
   const [motivo, setMotivo] = useState("");
   const [consiento, setConsiento] = useState(false);
+  const [firmaPng, setFirmaPng] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
       const r = await fetch(`/api/cliente/documentos/${token}/decision`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ codigo, decision, consentimiento: consiento, motivo }),
+        body: JSON.stringify({ codigo, decision, consentimiento: consiento, motivo, firma: decision === "aceptado" ? firmaPng : undefined }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "No se pudo registrar tu decisión.");
@@ -70,7 +72,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
         <p className="text-lg font-bold">{ok ? (firma ? `Firmaste la ${que}` : `Aceptaste la ${que}`) : `Rechazaste la ${que}`}</p>
         <p className="mt-1 text-sm">
           Quedó registrado el {new Date(resultado.fecha).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })} hs. Te
-          enviamos la constancia por mail.
+          enviamos la constancia por mail{ok ? " con el PDF firmado" : ""}.
         </p>
       </section>
     );
@@ -146,6 +148,8 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
             </label>
           )}
 
+          {decision === "aceptado" && <PadFirma onChange={setFirmaPng} />}
+
           {decision && (
             <>
               <label className="flex items-start gap-2 text-sm text-slate-700">
@@ -172,12 +176,12 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
               <button
                 type="button"
                 onClick={confirmar}
-                disabled={enviando || !consiento || codigo.length !== 6}
+                disabled={enviando || !consiento || codigo.length !== 6 || (decision === "aceptado" && !firmaPng)}
                 className={`w-full rounded-full px-6 py-3 font-semibold text-white disabled:opacity-50 ${
                   decision === "aceptado" ? "bg-emerald-600" : "bg-red-600"
                 }`}
               >
-                {enviando ? "Registrando…" : decision === "aceptado" ? "Confirmar aceptación" : "Confirmar rechazo"}
+                {enviando ? "Registrando…" : decision === "aceptado" ? (firmaPng ? "Firmar y aceptar" : "Firmá arriba para aceptar") : "Confirmar rechazo"}
               </button>
               <button type="button" onClick={pedirCodigo} disabled={enviando} className="w-full text-xs text-slate-500 underline">
                 No me llegó el código: enviarlo de nuevo

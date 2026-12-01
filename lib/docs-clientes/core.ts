@@ -106,9 +106,11 @@ export async function registrarAcceso(admin: SupabaseClient, docId: string, link
 
 export const BUCKET = "documentos-clientes";
 
+/** Devuelve el PDF firmado por el cliente si existe; si no, el emitido. */
 export async function leerPdf(admin: SupabaseClient, doc: DocEmitido): Promise<Buffer | null> {
-  if (!doc.pdfPath) return null;
-  const { data, error } = await admin.storage.from(BUCKET).download(doc.pdfPath);
+  const ruta = doc.pdfFirmadoPath || doc.pdfPath;
+  if (!ruta) return null;
+  const { data, error } = await admin.storage.from(BUCKET).download(ruta);
   if (error || !data) return null;
   return Buffer.from(await data.arrayBuffer());
 }

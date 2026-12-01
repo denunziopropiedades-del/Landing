@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendEmail, sendNotificationEmail } from "@/lib/email";
-import { NOMBRE_CORTO, admiteDecision, estadoEfectivo, otpCoincide, registrarEvento, resolverToken, sitio, textoConsentimiento } from "@/lib/docs-clientes/core";
+import { BUCKET, NOMBRE_CORTO, admiteDecision, estadoEfectivo, otpCoincide, registrarEvento, resolverToken, sitio, textoConsentimiento } from "@/lib/docs-clientes/core";
 import { mailAvisoInterno, mailConstancia } from "@/lib/docs-clientes/emails";
 import { asegurarLeadDeReserva, volcarSenaEnLead } from "@/lib/docs-clientes/sena-lead";
+import { generarPdfDocumento } from "@/lib/docs-clientes/pdf";
+
+export const maxDuration = 60;
 
 export const runtime = "nodejs";
 
@@ -13,12 +16,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const rate = await checkRateLimit(request, "doc-cliente-decision", 10, 900);
   if (!rate.success) return NextResponse.json({ error: "Demasiados intentos. Esperá unos minutos." }, { status: 429 });
   const { token } = await params;
-  const body = (await request.json().catch(() => null)) as { codigo?: string; decision?: string; consentimiento?: boolean; motivo?: string } | null;
+  const body = (await request.json().catch(() => null)) as { codigo?: string; decision?: string; consentimiento?: boolean; motivo?: string; firma?: string } | null;
   const decision = body?.decision === "aceptado" ? "aceptado" : body?.decision === "rechazado" ? "rechazado" : null;
   const codigo = String(body?.codigo ?? "").replace(/\D/g, "");
   if (!decision) return NextResponse.json({ error: "Elegí aceptar o rechazar." }, { status: 400 });
   if (!body?.consentimiento) return NextResponse.json({ error: "Tenés que marcar la casilla de confirmación." }, { status: 400 });
   if (codigo.length !== 6) return NextResponse.json({ error: "Ingresá el código de 6 dígitos que te llegó por mail." }, { status: 400 });
+  // Firma manuscrita (dibujada con el dedo o el mouse): obligatoria para aceptar.
+  const firmaB64 = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(body?.firma ?? ""))?.[1] ?? null;
+  const firmaPng = firmaB64 ? Buffer.from(firmaB64, "base64") : null;
+  if (decision === "aceptado" && (!firmaPng || firmaPng.length < 800 || firmaPng.length > 400_000)) {
+    return NextResponse.json({ error: "Firmá dentro del recuadro para aceptar." }, { status: 400 });
+  }
 
   const admin = await getSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: "No disponible." }, { status: 503 });
@@ -73,7 +82,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     ip,
     user_agent: (request.headers.get("user-agent") ?? "").slice(0, 300),
     creado_en: ahora,
+    firma_png: decision === "aceptado" && firmaB64 ? firmaB64 : null,
   });
+
+  // PDF con la firma del cliente estampada en su lugar de firma.
+  let pdfFirmado: Buffer | null = null;
+  if (decision === "aceptado" && firmaPng && doc.pdfPath) {
+    try {
+      pdfFirmado = await generarPdfDocumento(doc, { png: firmaPng, fecha: ahora, email: otp.enviado_a ?? null });
+      const ruta = doc.pdfPath.replace(/\.pdf$/i, "") + "-firmado.pdf";
+      const { error: eUp } = await admin.storage.from(BUCKET).upload(ruta, pdfFirmado, { contentType: "application/pdf", upsert: true });
+      if (eUp) throw eUp;
+      await admin.from("doc_emitidos").update({ pdf_firmado_path: ruta }).eq("id", doc.id);
+      await registrarEvento(admin, doc.id, "pdf_firmado", { ruta }, "sistema");
+    } catch (err) {
+      console.error("No se pudo generar el PDF firmado", err);
+      pdfFirmado = null;
+    }
+  }
   await registrarEvento(admin, doc.id, decision === "aceptado" ? "cliente_acepto" : "cliente_rechazo", { motivo, ip }, "cliente");
 
   // Reserva aceptada: el cliente pasa al CRM como cliente nuevo en "Reservado" (se crea la ficha si no existía).
@@ -103,7 +129,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     if (doc.clienteEmail) {
       const c = mailConstancia(doc, decision, { fecha: ahora, hash: doc.pdfSha256, motivo, link });
-      await sendEmail(doc.clienteEmail, c.asunto, c.html);
+      await sendEmail(
+        doc.clienteEmail,
+        c.asunto,
+        c.html,
+        pdfFirmado ? [{ filename: `${doc.numero}-firmado.pdf`, content: pdfFirmado.toString("base64") }] : undefined
+      );
       await registrarEvento(admin, doc.id, "constancia_enviada", { a: doc.clienteEmail }, "sistema");
     }
   } catch (err) {
