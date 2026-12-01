@@ -57,7 +57,7 @@ function activo(pathname: string, href: string) {
 
 export default function Navbar({
   numero,
-  marca = "De Nunzio Negocios Inmobiliarios",
+  marca = "De Nunzio",
   links = NAV_LINKS_PORTAL,
   logoHref = "/",
 }: {
@@ -96,7 +96,7 @@ export default function Navbar({
           </span>
           {esPortal && (
             <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55">
-              De Nunzio · Inmobiliaria
+              Negocios Inmobiliarios
             </span>
           )}
         </Link>
