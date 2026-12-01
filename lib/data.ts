@@ -32,8 +32,8 @@ export const siteTextosSeed: SiteTextos = {
   telefonoOficina: "11-6136-5523",
   email: "denunziopropiedades@gmail.com",
   instagram: "https://instagram.com/matulotes",
-  facebook: "https://facebook.com/matulotes",
-  youtube: "https://youtube.com/@matulotes",
+  facebook: "https://www.facebook.com/profile.php?id=61582453469204",
+  youtube: "https://www.youtube.com/@inmobiliaria.denunzio",
 };
 
 export const proyectoSeed: Proyecto = {
