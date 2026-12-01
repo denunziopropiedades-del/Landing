@@ -1,3 +1,4 @@
+import { FIRMA_MARTILLERO_PNG_B64 } from "@/lib/docs-clientes/firma-martillero";
 import QRCode from "qrcode";
 import {
   INSTITUCION,
@@ -234,6 +235,8 @@ function sello(doc: Doc, cx: number, cy: number) {
 /** Líneas de firma con el sello de matrícula en el medio. */
 export type FirmaCliente = { png: Buffer; fecha: string; email: string | null };
 
+const FIRMA_MARTILLERO = Buffer.from(FIRMA_MARTILLERO_PNG_B64, "base64");
+
 function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: FirmaCliente | null) {
   asegurarEspacio(doc, 118);
   doc.y += 70;
@@ -245,6 +248,12 @@ function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: Fir
     } catch {
       /* imagen inválida: se deja la línea en blanco */
     }
+  }
+  // Firma y sello del martillero sobre su línea.
+  try {
+    doc.image(FIRMA_MARTILLERO, 383, y - 86, { fit: [110, 130], align: "center" });
+  } catch {
+    /* sin imagen: queda la línea */
   }
   doc.lineWidth(0.6).strokeColor(GRIS);
   if (izquierda) doc.moveTo(80, y).lineTo(235, y).stroke();
