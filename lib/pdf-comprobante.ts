@@ -26,7 +26,7 @@ export async function generarComprobantePdf(datos: DatosComprobante): Promise<Bu
   const PDFDocument = (await import("pdfkit")).default;
   const doc = new PDFDocument({ size: "A4", margin: 50 });
 
-  doc.fontSize(20).fillColor("#0b0f0d").text("Matu Lotes");
+  doc.fontSize(20).fillColor("#0b0f0d").text("De Nunzio Negocios Inmobiliarios");
   doc.fontSize(14).fillColor("#237046").text("Comprobante de pago de seña");
   doc.moveDown(0.3);
   doc

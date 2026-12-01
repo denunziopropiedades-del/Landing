@@ -76,7 +76,7 @@ export async function GET(request: Request) {
         `¡Feliz cumpleaños, ${cliente.nombre}!`,
         plantillaEmail(
           `¡Feliz cumpleaños, ${cliente.nombre}!`,
-          "Todo el equipo de Matu Lotes te desea un muy feliz cumpleaños. Gracias por confiar en nosotros para tu inversión."
+          "Todo el equipo de De Nunzio Negocios Inmobiliarios te desea un muy feliz cumpleaños. Gracias por confiar en nosotros para tu inversión."
         )
       );
       cumpleañosEnviados += 1;

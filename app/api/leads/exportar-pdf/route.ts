@@ -59,7 +59,7 @@ export async function GET(request: Request) {
   const doc = new PDFDocument({ size: "A4", margin: 40 });
 
   // ── Encabezado ──────────────────────────────────────────────────────────
-  doc.fontSize(20).fillColor("#0b0f0d").text("Matu Lotes", { continued: false });
+  doc.fontSize(20).fillColor("#0b0f0d").text("De Nunzio Negocios Inmobiliarios", { continued: false });
   doc.fontSize(14).fillColor("#237046").text("Reporte de leads y visitas");
   doc.moveDown(0.3);
   doc

@@ -42,7 +42,6 @@ export const metadata: Metadata = {
     "lotes en venta Buenos Aires",
     "De Nunzio Negocios Inmobiliarios",
     "inmobiliaria De Nunzio",
-    "Matu Lotes",
     "terrenos en venta Buenos Aires",
     "lotes con escritura",
     "inversión inmobiliaria Gran Buenos Aires",

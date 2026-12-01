@@ -14,7 +14,7 @@ export const linkPublico = (f: Factura) => `${SITE}/api/factura/${f.tokenPublico
 
 export function textoWhatsapp(f: Factura) {
   const que = f.tipoCbte === 13 ? "la nota de crédito" : "la factura";
-  return `Hola ${f.receptorNombre.split(" ").slice(-1)[0] ?? ""}, te enviamos ${que} N° ${String(f.puntoVenta).padStart(5, "0")}-${String(f.numero ?? 0).padStart(8, "0")} de MATULOTES · De Nunzio Negocios Inmobiliarios: ${linkPublico(f)}`;
+  return `Hola ${f.receptorNombre.split(" ").slice(-1)[0] ?? ""}, te enviamos ${que} N° ${String(f.puntoVenta).padStart(5, "0")}-${String(f.numero ?? 0).padStart(8, "0")} de De Nunzio Negocios Inmobiliarios: ${linkPublico(f)}`;
 }
 
 export async function enviarFacturaPorEmail(a: SupabaseClient, f: Factura): Promise<{ ok: boolean; error?: string }> {
@@ -25,8 +25,8 @@ export async function enviarFacturaPorEmail(a: SupabaseClient, f: Factura): Prom
   const que = f.tipoCbte === 13 ? "Nota de crédito" : "Factura";
   const res = await sendEmail(
     f.receptorEmail,
-    `${que} C N° ${String(f.puntoVenta).padStart(5, "0")}-${String(f.numero).padStart(8, "0")} — MATULOTES`,
-    `<p>Hola ${f.receptorNombre},</p><p>Te adjuntamos ${que.toLowerCase()} electrónica correspondiente a tu pago. También podés verla acá: <a href="${linkPublico(f)}">${linkPublico(f)}</a></p><p>Muchas gracias por confiar en nosotros.</p><p><strong>MATULOTES · De Nunzio Negocios Inmobiliarios</strong></p>`,
+    `${que} C N° ${String(f.puntoVenta).padStart(5, "0")}-${String(f.numero).padStart(8, "0")} — De Nunzio Negocios Inmobiliarios`,
+    `<p>Hola ${f.receptorNombre},</p><p>Te adjuntamos ${que.toLowerCase()} electrónica correspondiente a tu pago. También podés verla acá: <a href="${linkPublico(f)}">${linkPublico(f)}</a></p><p>Muchas gracias por confiar en nosotros.</p><p><strong>De Nunzio Negocios Inmobiliarios</strong></p>`,
     [{ filename: nombreArchivo(f), content: pdf.toString("base64") }]
   );
   if ("skipped" in res && res.skipped) return { ok: false, error: "El envío de mails no está configurado (RESEND_API_KEY)." };
