@@ -100,6 +100,11 @@ export async function POST(request: Request) {
   const remitente = String(body.remitente ?? "");
   if (!idMail || !cuerpo) return NextResponse.json({ error: "Faltan datos del mail" }, { status: 400 });
 
+  // Nunca procesar los avisos que manda el propio CRM (evita un circuito infinito).
+  if (/matulotes\.app|^nueva consulta de|ya está en el crm/i.test(`${remitente}\n${asunto}`) || /Ya está en el CRM de matulotes\.app/i.test(cuerpo)) {
+    return NextResponse.json({ ok: true, ignorado: "Aviso del propio CRM" });
+  }
+
   const portal = portalDe(remitente, asunto, cuerpo);
   if (!portal) return NextResponse.json({ ok: true, ignorado: "No es de un portal conocido" });
 
@@ -145,7 +150,7 @@ export async function POST(request: Request) {
   if (error) return NextResponse.json({ error }, { status: 500 });
 
   await sendNotificationEmail(
-    `Nueva consulta de ${etiqueta}: ${nombre}`,
+    `CRM: nuevo lead (${portal}) - ${nombre}`,
     `<h2>Nueva consulta de ${etiqueta}</h2><ul><li><b>Nombre:</b> ${nombre}</li><li><b>Teléfono:</b> ${d.telefono ?? "—"}</li><li><b>Mail:</b> ${
       d.email ?? "—"
     }</li><li><b>Propiedad:</b> ${d.propiedad ?? "—"}</li></ul><p>${(d.mensaje ?? "").replace(/</g, "&lt;")}</p><p>Ya está en el CRM de matulotes.app.</p>`
