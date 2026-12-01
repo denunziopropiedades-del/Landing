@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, MessageCircle, Scale } from "lucide-react";
+import PesosBlue from "@/components/PesosBlue";
 import type { LoteTipo } from "@/types/site";
 import { cn, formatUsd } from "@/lib/utils";
 import { buildWhatsappUrl, mensajeConsultaLote } from "@/lib/whatsapp";
@@ -67,6 +68,7 @@ export default function LotesGrid({
                   <p className="mt-1 font-display text-4xl font-extrabold text-brand-green-700">
                     {formatUsd(lote.precioUsd)}
                   </p>
+                  <PesosBlue usd={lote.precioUsd} className="mt-1 text-sm" />
                 </>
               ) : (
                 <p className="mt-6 font-display text-2xl font-bold text-brand-green-700">Consultá precio y financiación</p>

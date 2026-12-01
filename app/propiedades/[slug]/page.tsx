@@ -7,6 +7,7 @@ import PaginaPortal from "@/components/propiedades/PaginaPortal";
 import ConsultaForm from "@/components/propiedades/ConsultaForm";
 import { getSiteTextos } from "@/lib/content";
 import { esRural, formatearMonto, formatearPrecio, getPropiedadBySlug, labelBarrio, labelSituacion, labelTipo, labelVendido, SITUACIONES, ubicacionTexto } from "@/lib/propiedades";
+import PesosBlue from "@/components/PesosBlue";
 import { getPartido } from "@/lib/zonas";
 import { esHtml, sanitizarHtml } from "@/lib/texto-enriquecido";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
@@ -218,6 +219,7 @@ export default async function PropiedadPage({ params }: { params: Promise<Params
           <div className="rounded-3xl bg-brand-black p-6 text-white">
             <p className="text-sm text-white/60">{p.operacion === "venta" ? "Precio" : rural ? "Arrendamiento" : "Alquiler"}</p>
             <p className={`text-3xl font-extrabold ${p.vendido ? "text-white/40 line-through" : ""}`}>{formatearPrecio(p)}</p>
+            {!p.vendido && p.moneda === "USD" && <PesosBlue usd={p.precio} className="mt-1 text-sm !text-white/70" />}
             {p.vendido && (
               <p className="mt-3 rounded-xl bg-red-600 px-4 py-3 text-center font-bold uppercase tracking-wide">
                 Esta propiedad ya fue {p.operacion === "venta" ? "vendida" : "alquilada"}

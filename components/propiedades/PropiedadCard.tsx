@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Bath, BedDouble, Droplets, House, MapPin, Maximize2, Wheat, Zap } from "lucide-react";
 import { esRural, formatearMonto, formatearPrecio, labelBarrio, labelSituacion, labelTipo, labelVendido, ubicacionTexto, type Propiedad } from "@/lib/propiedades-base";
+import PesosBlue from "@/components/PesosBlue";
 
 export default function PropiedadCard({ propiedad: p }: { propiedad: Propiedad }) {
   const rural = esRural(p.tipo);
@@ -64,6 +65,9 @@ export default function PropiedadCard({ propiedad: p }: { propiedad: Propiedad }
           </p>
         ) : (
           <p className={`text-xl font-extrabold ${vendido ? "text-brand-black/40 line-through" : "text-brand-black"}`}>{formatearPrecio(p)}</p>
+        )}
+        {!vendido && p.moneda === "USD" && p.precioUnidad === "total" && (
+          <PesosBlue usd={p.precio} detalle={false} />
         )}
         {!vendido && (p.anticipo || p.precioContado) && (
           <p className="mt-0.5 text-[13px] font-semibold text-brand-green-700">
