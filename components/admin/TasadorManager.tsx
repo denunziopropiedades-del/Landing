@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, FileSignature, FileText, Loader2, MessageCircle, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Copy, FileSignature, FileText, Loader2, MessageCircle, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
@@ -152,6 +152,8 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [notas, setNotas] = useState(t.notas ?? "");
+  const [editandoContacto, setEditandoContacto] = useState(false);
+  const [contacto, setContacto] = useState({ nombre: t.nombre, telefono: t.telefono, email: t.email ?? "" });
 
   const inicial = informeEfectivo(t);
   const [minimo, setMinimo] = useState(String(inicial.minimo));
@@ -219,6 +221,16 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
           <MessageCircle className="h-4 w-4" /> {t.telefono}
         </a>
         {t.email && <span className="text-sm text-brand-black/70">{t.email}</span>}
+        <button
+          type="button"
+          onClick={() => {
+            setContacto({ nombre: t.nombre, telefono: t.telefono, email: t.email ?? "" });
+            setEditandoContacto(!editandoContacto);
+          }}
+          className={`${boton} border border-black/15 text-brand-black/80`}
+        >
+          <Pencil className="h-4 w-4" /> Editar contacto
+        </button>
         <select
           value={t.estado}
           disabled={pendiente}
@@ -232,6 +244,49 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
           ))}
         </select>
       </div>
+
+      {editandoContacto && (
+        <div className="rounded-xl border border-black/10 p-4">
+          <p className="text-sm font-bold text-brand-black">Datos de contacto del propietario</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs font-semibold text-brand-black/70">
+              Nombre
+              <input value={contacto.nombre} onChange={(e) => setContacto({ ...contacto, nombre: e.target.value })} maxLength={160} className={`${input} mt-1`} />
+            </label>
+            <label className="block text-xs font-semibold text-brand-black/70">
+              Teléfono (WhatsApp)
+              <input value={contacto.telefono} onChange={(e) => setContacto({ ...contacto, telefono: e.target.value })} maxLength={40} inputMode="tel" className={`${input} mt-1`} />
+            </label>
+            <label className="block text-xs font-semibold text-brand-black/70">
+              Email
+              <input value={contacto.email} onChange={(e) => setContacto({ ...contacto, email: e.target.value })} maxLength={200} inputMode="email" className={`${input} mt-1`} />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pendiente}
+              onClick={() =>
+                startTransition(async () => {
+                  setError(null);
+                  setAviso(null);
+                  const r = await actualizarTasacionAction(t.id, contacto);
+                  if (!r.ok) return setError(r.error ?? "No se pudo guardar.");
+                  setEditandoContacto(false);
+                  setAviso("Contacto actualizado.");
+                  router.refresh();
+                })
+              }
+              className={`${boton} bg-brand-green-700 text-white`}
+            >
+              {pendiente ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Guardar contacto
+            </button>
+            <button type="button" onClick={() => setEditandoContacto(false)} className={`${boton} text-brand-black/60`}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Datos cargados por el propietario */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -366,7 +421,7 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
       </div>
 
       {/* Autorización de venta */}
-      <AutorizacionForm t={t} precioSugerido={aNumero(publicacion)} valorTasacion={aNumero(central)} />
+      <AutorizacionForm key={`${t.nombre}|${t.telefono}|${t.email ?? ""}`} t={t} precioSugerido={aNumero(publicacion)} valorTasacion={aNumero(central)} />
 
       {/* Notas internas */}
       <div>
