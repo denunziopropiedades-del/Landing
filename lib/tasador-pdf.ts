@@ -1,6 +1,7 @@
 import { INSTITUCION, fechaAr } from "@/lib/docs-clientes/compartido";
 import { FIRMA_MARTILLERO_PNG_B64 } from "@/lib/docs-clientes/firma-martillero";
 import { nombrePartido } from "@/lib/zonas";
+import { formatoDistancia } from "@/lib/puntos-interes";
 import {
   TIPOS_TASADOR,
   caracteristicas,
@@ -120,17 +121,32 @@ export async function generarPdfTasacion(t: Tasacion): Promise<Buffer> {
     "Este informe estima el valor de mercado del inmueble para su venta, a partir de los datos informados por el solicitante, los valores de referencia de la zona y las ofertas comparables relevadas. No incluye inspección presencial ni estudio de títulos."
   );
 
-  seccion("Características informadas");
+  seccion(t.detalles ? "Características del inmueble" : "Características informadas");
   for (const c of caracteristicas(t)) fila(c.etiqueta, c.valor);
+  if (t.detalles?.notas) parrafo(t.detalles.notas);
+
+  const puntos = t.detalles?.puntos ?? [];
+  if (puntos.length) {
+    seccion("Ubicación y entorno");
+    tabla(
+      ["Punto de interés", "Tipo", "Distancia"],
+      puntos.map((p) => [p.nombre, p.categoria, formatoDistancia(p.distancia)]),
+      [255, 150, 90],
+      [2]
+    );
+    parrafo("Fuente: OpenStreetMap. Distancias aproximadas en línea recta desde las coordenadas del inmueble.", 8.5);
+  }
 
   seccion("Metodología y ajustes");
   parrafo(
-    `Se aplicó el método comparativo de mercado: se parte del valor unitario de referencia para ${nombrePartido(t.partido)} y se lo ajusta por ubicación, superficie, estado, antigüedad, mejoras y situación documental.`
+    `Se aplicó el método comparativo de mercado: se parte del valor unitario de referencia para ${nombrePartido(t.partido)} y se lo ajusta por ubicación, superficie, estado, antigüedad, ${t.detalles ? "calidad de la construcción, servicios, " : ""}mejoras y situación documental${t.detalles ? ", con coeficientes de ajuste según el criterio profesional del martillero interviniente" : ""}.`
   );
-  if (t.resultado.desglose?.length) {
+  const final = t.detalles?.desgloseFinal ?? [];
+  const desglose = final.length ? final : t.resultado.desglose;
+  if (desglose?.length) {
     tabla(
       ["Concepto", "Detalle", "Importe"],
-      t.resultado.desglose.map((r) => [r.concepto, r.detalle, r.importe ? usd(r.importe) : ""]),
+      desglose.map((r) => [r.concepto, r.detalle, r.importe ? usd(r.importe) : ""]),
       [110, 285, 100],
       [2]
     );

@@ -29,6 +29,7 @@ import {
   retirarInformeAction,
   type DatosPanelTasador,
 } from "@/lib/admin/tasador-actions";
+import { CoeficientesForm, FichaDetalles } from "@/components/admin/TasadorDetalles";
 import { emitirAutorizacionVentaAction } from "@/lib/admin/docs-clientes-actions";
 import { clausulasAutorizacion } from "@/lib/docs-clientes/compartido";
 import { buildWhatsappClienteUrl } from "@/lib/whatsapp";
@@ -65,7 +66,7 @@ const aNumero = (v: string) => {
 };
 
 export default function TasadorManager({ datos, puedeEliminar }: { datos: DatosPanelTasador; puedeEliminar: boolean }) {
-  const [tab, setTab] = useState<"pedidos" | "valores">("pedidos");
+  const [tab, setTab] = useState<"pedidos" | "valores" | "coeficientes">("pedidos");
   const [filtro, setFiltro] = useState("activos");
   const [busqueda, setBusqueda] = useState("");
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -87,6 +88,7 @@ export default function TasadorManager({ datos, puedeEliminar }: { datos: DatosP
           [
             ["pedidos", `Pedidos (${datos.tasaciones.length})`],
             ["valores", "Valores por zona"],
+            ["coeficientes", "Coeficientes"],
           ] as const
         ).map(([v, label]) => (
           <button
@@ -101,6 +103,7 @@ export default function TasadorManager({ datos, puedeEliminar }: { datos: DatosP
       </div>
 
       {tab === "valores" && <ValoresZonaForm valores={datos.valores} />}
+      {tab === "coeficientes" && <CoeficientesForm coeficientes={datos.coeficientes} />}
 
       {tab === "pedidos" && (
         <div className="space-y-4">
@@ -320,6 +323,17 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
           </ul>
         </div>
       </div>
+
+      {/* Ficha de detalles y tasación final */}
+      <FichaDetalles
+        t={t}
+        onGenerado={(v) => {
+          setMinimo(String(v.minimo));
+          setCentral(String(v.central));
+          setMaximo(String(v.maximo));
+          setPublicacion(String(v.publicacion));
+        }}
+      />
 
       {/* Informe comparativo */}
       <div className="rounded-xl border border-black/10 p-4">

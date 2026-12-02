@@ -97,6 +97,170 @@ export const EXTRAS: Record<GrupoTasador, { value: string; label: string; pct?: 
   ],
 };
 
+/* ───────── Ficha de detalles (la completa la inmobiliaria para la tasación final) ───────── */
+
+/** Opción con factor: multiplica el valor de la construcción (o del terreno, en servicios). */
+type OpcionFactor = { value: string; label: string; factor: number };
+
+export const CALIDADES: OpcionFactor[] = [
+  { value: "basico", label: "Básico", factor: 0.97 },
+  { value: "moderno", label: "Moderno", factor: 1.03 },
+  { value: "premium", label: "Premium", factor: 1.06 },
+];
+export const TIPOS_COCINA = [
+  { value: "separada", label: "Cocina separada" },
+  { value: "integrada", label: "Cocina comedor (todo junto)" },
+  { value: "americana", label: "Cocina integrada al living" },
+] as const;
+export const COCHERAS = [
+  { value: "no", label: "No tiene", usdPorAuto: 0 },
+  { value: "descubierta", label: "Descubierta", usdPorAuto: 1500 },
+  { value: "semicubierta", label: "Semicubierta", usdPorAuto: 2500 },
+  { value: "cubierta", label: "Cubierta", usdPorAuto: 4500 },
+] as const;
+/** USD por m² de espejo de agua. */
+export const TIPOS_PILETA = [
+  { value: "material", label: "De material", usdM2: 320 },
+  { value: "fibra", label: "De fibra", usdM2: 260 },
+  { value: "lona", label: "De lona / estructural", usdM2: 40 },
+] as const;
+export const TECHOS: OpcionFactor[] = [
+  { value: "losa", label: "Losa", factor: 1.03 },
+  { value: "teja", label: "Tejas", factor: 1.02 },
+  { value: "chapa", label: "Chapa", factor: 0.95 },
+];
+export const PAREDES: OpcionFactor[] = [
+  { value: "ladrillo", label: "Ladrillo / material tradicional", factor: 1 },
+  { value: "bloque", label: "Bloque de cemento", factor: 0.95 },
+  { value: "steel-frame", label: "Steel frame", factor: 0.95 },
+  { value: "madera", label: "Madera", factor: 0.85 },
+  { value: "prefabricada", label: "Prefabricada / premoldeada", factor: 0.8 },
+];
+export const FACHADAS: OpcionFactor[] = [
+  { value: "normal", label: "Normal", factor: 1 },
+  { value: "buena", label: "Buena", factor: 1.03 },
+  { value: "elegante", label: "Elegante", factor: 1.07 },
+  { value: "premium", label: "Premium", factor: 1.12 },
+];
+export const SERVICIO_GAS: OpcionFactor[] = [
+  { value: "natural", label: "Gas natural", factor: 1.03 },
+  { value: "envasado", label: "Gas envasado", factor: 1 },
+  { value: "no", label: "Sin gas", factor: 0.99 },
+];
+export const SERVICIO_AGUA: OpcionFactor[] = [
+  { value: "red", label: "Agua de red", factor: 1.03 },
+  { value: "pozo", label: "Pozo / perforación", factor: 1 },
+  { value: "no", label: "Sin agua", factor: 0.95 },
+];
+export const SERVICIO_CLOACA: OpcionFactor[] = [
+  { value: "red", label: "Cloaca de red", factor: 1.03 },
+  { value: "biodigestor", label: "Biodigestor", factor: 1.01 },
+  { value: "pozo-ciego", label: "Pozo ciego", factor: 1 },
+  { value: "no", label: "Sin desagüe", factor: 0.97 },
+];
+export const SERVICIO_LUZ: OpcionFactor[] = [
+  { value: "si", label: "Con luz (medidor)", factor: 1 },
+  { value: "no", label: "Sin luz", factor: 0.92 },
+];
+export const CALLES: OpcionFactor[] = [
+  { value: "asfalto", label: "Asfalto", factor: 1.04 },
+  { value: "mejorado", label: "Mejorado / ripio", factor: 1 },
+  { value: "tierra", label: "Tierra", factor: 0.96 },
+];
+/** Mejoras de la ficha: importe fijo en USD (se ajusta por el estado de conservación). */
+export const MEJORAS_DETALLE = [
+  { value: "quincho", label: "Quincho", usd: 5000 },
+  { value: "parrilla", label: "Parrilla", usd: 1200 },
+  { value: "galeria", label: "Galería", usd: 2000 },
+  { value: "planta-alta", label: "Planta alta", usd: 0 },
+  { value: "aire", label: "Aire acondicionado", usd: 600 },
+  { value: "calefaccion", label: "Calefacción central / losa radiante", usd: 2500 },
+  { value: "alarma", label: "Alarma / cámaras", usd: 500 },
+  { value: "porton", label: "Portón automático", usd: 800 },
+] as const;
+
+/**
+ * Coeficientes de ajuste editables desde el panel (Tasador → Coeficientes).
+ * Los valores de las listas de arriba son solo el punto de partida: el martillero los revisa y
+ * reemplaza por su criterio profesional; se guardan en tasador_coeficientes ("fachada.elegante" → 1.07).
+ */
+export type Coeficientes = Record<string, number>;
+export type TipoCoef = "factor" | "usd" | "usd_m2";
+export const GRUPOS_COEF: { key: string; titulo: string; tipo: TipoCoef; ayuda: string; opciones: { value: string; label: string; valor: number }[] }[] = [
+  { key: "calidad", titulo: "Calidad de baño y cocina", tipo: "factor", ayuda: "Multiplica el valor de la construcción", opciones: CALIDADES.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "techo", titulo: "Techo", tipo: "factor", ayuda: "Multiplica el valor de la construcción", opciones: TECHOS.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "paredes", titulo: "Paredes", tipo: "factor", ayuda: "Multiplica el valor de la construcción", opciones: PAREDES.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "fachada", titulo: "Fachada", tipo: "factor", ayuda: "Multiplica el valor de la construcción", opciones: FACHADAS.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "luz", titulo: "Luz", tipo: "factor", ayuda: "Multiplica el valor del terreno", opciones: SERVICIO_LUZ.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "agua", titulo: "Agua", tipo: "factor", ayuda: "Multiplica el valor del terreno", opciones: SERVICIO_AGUA.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "gas", titulo: "Gas", tipo: "factor", ayuda: "Multiplica el valor del terreno", opciones: SERVICIO_GAS.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "cloaca", titulo: "Desagüe", tipo: "factor", ayuda: "Multiplica el valor del terreno", opciones: SERVICIO_CLOACA.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "calle", titulo: "Calle", tipo: "factor", ayuda: "Multiplica el valor del terreno", opciones: CALLES.map((o) => ({ value: o.value, label: o.label, valor: o.factor })) },
+  { key: "cochera", titulo: "Cochera", tipo: "usd", ayuda: "USD por auto", opciones: COCHERAS.filter((o) => o.value !== "no").map((o) => ({ value: o.value, label: o.label, valor: o.usdPorAuto })) },
+  { key: "pileta", titulo: "Pileta", tipo: "usd_m2", ayuda: "USD por m² de espejo de agua (ancho × largo)", opciones: TIPOS_PILETA.map((o) => ({ value: o.value, label: o.label, valor: o.usdM2 })) },
+  { key: "mejora", titulo: "Mejoras", tipo: "usd", ayuda: "Importe fijo en USD", opciones: MEJORAS_DETALLE.filter((o) => o.usd > 0).map((o) => ({ value: o.value, label: o.label, valor: o.usd })) },
+];
+/** Valor del coeficiente: el guardado por el martillero o, si no hay, el de partida. */
+export function valorCoef(coef: Coeficientes | null | undefined, key: string, value: string): number {
+  const guardado = coef?.[`${key}.${value}`];
+  if (guardado != null && Number.isFinite(guardado)) return guardado;
+  return GRUPOS_COEF.find((g) => g.key === key)?.opciones.find((o) => o.value === value)?.valor ?? (GRUPOS_COEF.find((g) => g.key === key)?.tipo === "factor" ? 1 : 0);
+}
+
+export type PuntoInteres = { nombre: string; categoria: string; distancia: number };
+
+const opt = z.string().max(30).optional();
+const cant = z.number().int().min(0).max(50).optional();
+const medida = z.number().min(0).max(100).optional();
+
+export const detallesSchema = z.object({
+  dormitorios: cant,
+  banos: cant,
+  banoCalidad: opt,
+  cocina: opt,
+  cocinaCalidad: opt,
+  cochera: opt,
+  cocheraAutos: cant,
+  piletaTipo: opt,
+  piletaAncho: medida,
+  piletaLargo: medida,
+  piletaProfundidad: medida,
+  techo: opt,
+  paredes: opt,
+  fachada: opt,
+  gas: opt,
+  agua: opt,
+  cloaca: opt,
+  luz: opt,
+  calle: opt,
+  mejoras: z.array(z.string().max(30)).max(20).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  notas: z.string().max(1000).optional(),
+});
+
+export type DetallesTasacion = z.infer<typeof detallesSchema> & {
+  puntos?: PuntoInteres[];
+  /** Desglose del cálculo con la ficha completa (botón "Generar tasación final"). */
+  desgloseFinal?: RenglonDesglose[];
+  generadoEn?: string;
+};
+
+/** Acepta "-34.92, -58.36", un link de Google Maps (…@-34.92,-58.36… o …q=-34.92,-58.36…) o "34.92°S 58.36°W". */
+export function parsearCoordenadas(texto: string): { lat: number; lng: number } | null {
+  const t = String(texto ?? "").trim();
+  if (!t) return null;
+  const gms = /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EOW])/i.exec(t);
+  if (gms) {
+    const lat = Number(gms[1]) * (/s/i.test(gms[2]) ? -1 : 1);
+    const lng = Number(gms[3]) * (/[ow]/i.test(gms[4]) ? -1 : 1);
+    return validas(lat, lng);
+  }
+  const par = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(t);
+  return par ? validas(Number(par[1]), Number(par[2])) : null;
+}
+const validas = (lat: number, lng: number) => (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null);
+
 export const ESTADOS_TASACION = [
   { value: "nuevo", label: "Nueva" },
   { value: "contactado", label: "Contactado" },
@@ -261,9 +425,11 @@ function factorSuperficieCampo(ha: number) {
 
 const pct = (f: number) => `${f >= 1 ? "+" : "−"}${Math.abs(Math.round((f - 1) * 100))}%`;
 
-export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona): ResultadoTasador {
+export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, det?: DetallesTasacion | null, coef?: Coeficientes | null): ResultadoTasador {
   const g = grupoDe(d.tipo);
   const extras = new Set(d.extras ?? []);
+  // Con la ficha de detalles, los servicios y mejoras se toman de ahí (evita contarlos dos veces).
+  if (det) for (const e of ["cochera", "pileta", "quincho", "gas", "pavimento", "luz", "agua", "cloacas"]) extras.delete(e);
   const desglose: RenglonDesglose[] = [];
   const partido = nombrePartido(d.partido);
   let total = 0;
@@ -292,13 +458,67 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona): 
     return s;
   };
 
+  /** Calidad de la construcción según la ficha (baño, cocina, techo, paredes y fachada). */
+  const calidadConstruccion = () => {
+    if (!det) return 1;
+    let f = 1;
+    const c = (concepto: string, key: string, lista: OpcionFactor[], v: string | undefined) => {
+      if (v) f *= ajuste(concepto, labelOpcion(lista, v), valorCoef(coef, key, v));
+    };
+    c("Baño", "calidad", CALIDADES, det.banoCalidad);
+    c("Cocina", "calidad", CALIDADES, det.cocinaCalidad);
+    c("Techo", "techo", TECHOS, det.techo);
+    c("Paredes", "paredes", PAREDES, det.paredes);
+    c("Fachada", "fachada", FACHADAS, det.fachada);
+    return f;
+  };
+  /** Cochera, pileta y mejoras de la ficha, en USD. */
+  const mejorasDetalle = (estado: number) => {
+    if (!det) return 0;
+    let s = 0;
+    const sumar = (concepto: string, detalle: string, importe: number) => {
+      if (importe <= 0) return;
+      s += importe;
+      desglose.push({ concepto, detalle, importe: Math.round(importe) });
+    };
+    const cochera = COCHERAS.find((x) => x.value === det.cochera);
+    if (cochera && cochera.value !== "no") {
+      const autos = Math.max(1, Number(det.cocheraAutos ?? 1));
+      const usdAuto = valorCoef(coef, "cochera", cochera.value);
+      sumar("Cochera", `${cochera.label} para ${autos} auto${autos > 1 ? "s" : ""} (USD ${usdAuto.toLocaleString("es-AR")} por auto)`, usdAuto * autos * estado);
+    }
+    const pileta = TIPOS_PILETA.find((x) => x.value === det.piletaTipo);
+    const espejo = Number(det.piletaAncho ?? 0) * Number(det.piletaLargo ?? 0);
+    if (pileta && espejo > 0) {
+      const prof = Number(det.piletaProfundidad ?? 0);
+      const usdM2 = valorCoef(coef, "pileta", pileta.value);
+      sumar(
+        "Pileta",
+        `${pileta.label} de ${det.piletaAncho} x ${det.piletaLargo} m${prof > 0 ? `, ${prof} m de profundidad` : ""} (${espejo} m² de espejo × USD ${usdM2}/m²)`,
+        espejo * usdM2 * estado
+      );
+    }
+    for (const m of MEJORAS_DETALLE) if (det.mejoras?.includes(m.value)) sumar("Mejora", m.label, valorCoef(coef, "mejora", m.value) * estado);
+    return s;
+  };
+
   /** Valor del terreno con sus ajustes (sirve para lotes y para el terreno de casas y quintas). */
   const terreno = (m2: number, conServicios: boolean) => {
     desglose.push({ concepto: "Valor de referencia", detalle: `Lote en ${partido}: USD ${zona.lote_m2}/m²`, importe: Math.round(m2 * zona.lote_m2) });
     let f = 1;
     f *= ajuste("Ubicación", labelOpcion(ENTORNOS, d.entorno ?? "consolidado"), factorDe(ENTORNOS, d.entorno ?? "consolidado"));
     f *= ajuste("Superficie", `${Math.round(m2).toLocaleString("es-AR")} m²`, factorSuperficieLote(m2));
-    if (conServicios) {
+    if (det) {
+      const serv = (concepto: string, key: string, lista: OpcionFactor[], v: string | undefined) => {
+        if (v) f *= ajuste(concepto, labelOpcion(lista, v), valorCoef(coef, key, v));
+      };
+      serv("Luz", "luz", SERVICIO_LUZ, det.luz);
+      serv("Agua", "agua", SERVICIO_AGUA, det.agua);
+      serv("Gas", "gas", SERVICIO_GAS, det.gas);
+      serv("Desagüe", "cloaca", SERVICIO_CLOACA, det.cloaca);
+      serv("Calle", "calle", CALLES, det.calle);
+      if (conServicios) f *= extrasPct("lote");
+    } else if (conServicios) {
       const basicos = ["luz", "agua", "gas", "cloacas"].filter((s) => extras.has(s)).length;
       if (basicos === 0) f *= ajuste("Servicios", "Sin servicios declarados", 0.9);
       f *= extrasPct("lote");
@@ -321,6 +541,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona): 
     f *= ajuste("Antigüedad", labelOpcion(ANTIGUEDADES, d.antiguedad ?? "hasta-10"), factorDe(ANTIGUEDADES, d.antiguedad ?? "hasta-10"));
     if (d.entorno === "cerrado") f *= ajuste("Categoría", "Construcción en barrio cerrado", 1.25);
     f *= extrasPct("casa");
+    if (det) f *= calidadConstruccion();
     let vConstruccion = superficie * zona.casa_m2 * f;
     const semi = Number(d.supDescubierta ?? 0);
     if (semi > 0) {
@@ -329,6 +550,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona): 
       vConstruccion += v;
     }
     total = vTerreno + vConstruccion + extrasUsd("casa", factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
+    if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "depto") {
     superficie = Number(d.supCubierta ?? 0);
@@ -344,7 +566,9 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona): 
     f *= ajuste("Estado", labelOpcion(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"), factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     f *= ajuste("Antigüedad", labelOpcion(ANTIGUEDADES, d.antiguedad ?? "hasta-10"), factorDe(ANTIGUEDADES, d.antiguedad ?? "hasta-10"));
     f *= extrasPct("depto");
+    if (det) f *= calidadConstruccion();
     total = homogenea * zona.depto_m2 * f;
+    if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else {
     superficie = Number(d.supTerreno ?? 0);
@@ -414,6 +638,7 @@ export type Tasacion = {
   informeToken: string | null;
   informeAprobadoEn: string | null;
   docId: string | null;
+  detalles: DetallesTasacion | null;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -435,6 +660,7 @@ export const mapTasacion = (r: any): Tasacion => ({
   informeToken: r.informe_token ?? null,
   informeAprobadoEn: r.informe_aprobado_en ?? null,
   docId: r.doc_id ?? null,
+  detalles: r.detalles ?? null,
 });
 
 export const usd = (n: number | null | undefined) => `USD ${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(Number(n ?? 0))}`;
@@ -446,7 +672,7 @@ export function descripcionInmueble(t: Pick<Tasacion, "tipo" | "partido" | "loca
 }
 
 /** Renglones "etiqueta: valor" con las características cargadas (para el panel, el informe y el PDF). */
-export function caracteristicas(t: Pick<Tasacion, "tipo" | "datos">): { etiqueta: string; valor: string }[] {
+export function caracteristicas(t: Pick<Tasacion, "tipo" | "datos"> & { detalles?: DetallesTasacion | null }): { etiqueta: string; valor: string }[] {
   const d = t.datos;
   const g = grupoDe(t.tipo);
   const f: { etiqueta: string; valor: string }[] = [];
@@ -462,7 +688,40 @@ export function caracteristicas(t: Pick<Tasacion, "tipo" | "datos">): { etiqueta
   if (d.acceso && g === "campo") f.push({ etiqueta: "Acceso", valor: labelOpcion(ACCESOS, d.acceso) });
   if (d.escritura) f.push({ etiqueta: "Documentación", valor: labelOpcion(ESCRITURAS, d.escritura) });
   const ex = (d.extras ?? []).map((e) => EXTRAS[g].find((x) => x.value === e)?.label).filter(Boolean);
-  if (ex.length) f.push({ etiqueta: g === "lote" ? "Servicios y extras" : "Extras", valor: ex.join(", ") });
+  if (ex.length && !t.detalles) f.push({ etiqueta: g === "lote" ? "Servicios y extras" : "Extras", valor: ex.join(", ") });
+  if (t.detalles) f.push(...renglonesDetalles(t.detalles));
+  return f;
+}
+
+/** Renglones legibles de la ficha de detalles. */
+export function renglonesDetalles(det: DetallesTasacion): { etiqueta: string; valor: string }[] {
+  const f: { etiqueta: string; valor: string }[] = [];
+  const l = labelOpcion;
+  if (det.dormitorios) f.push({ etiqueta: "Dormitorios", valor: String(det.dormitorios) });
+  if (det.banos || det.banoCalidad)
+    f.push({ etiqueta: "Baños", valor: [det.banos ? String(det.banos) : "", det.banoCalidad ? l(CALIDADES, det.banoCalidad).toLowerCase() : ""].filter(Boolean).join(" · ") });
+  if (det.cocina || det.cocinaCalidad)
+    f.push({ etiqueta: "Cocina", valor: [det.cocina ? l(TIPOS_COCINA, det.cocina) : "", det.cocinaCalidad ? l(CALIDADES, det.cocinaCalidad).toLowerCase() : ""].filter(Boolean).join(" · ") });
+  if (det.cochera)
+    f.push({ etiqueta: "Cochera", valor: det.cochera === "no" ? "No tiene" : `${l(COCHERAS, det.cochera)}${det.cocheraAutos ? `, ${det.cocheraAutos} auto${det.cocheraAutos > 1 ? "s" : ""}` : ""}` });
+  if (det.piletaTipo) {
+    const m = det.piletaAncho && det.piletaLargo ? ` · ${det.piletaAncho} x ${det.piletaLargo} m${det.piletaProfundidad ? ` x ${det.piletaProfundidad} m prof.` : ""}` : "";
+    f.push({ etiqueta: "Pileta", valor: `${l(TIPOS_PILETA, det.piletaTipo)}${m}` });
+  }
+  if (det.paredes) f.push({ etiqueta: "Paredes", valor: l(PAREDES, det.paredes) });
+  if (det.techo) f.push({ etiqueta: "Techo", valor: l(TECHOS, det.techo) });
+  if (det.fachada) f.push({ etiqueta: "Fachada", valor: l(FACHADAS, det.fachada) });
+  const servicios = [
+    det.luz ? l(SERVICIO_LUZ, det.luz) : "",
+    det.agua ? l(SERVICIO_AGUA, det.agua) : "",
+    det.gas ? l(SERVICIO_GAS, det.gas) : "",
+    det.cloaca ? l(SERVICIO_CLOACA, det.cloaca) : "",
+  ].filter(Boolean);
+  if (servicios.length) f.push({ etiqueta: "Servicios", valor: servicios.join(" · ") });
+  if (det.calle) f.push({ etiqueta: "Calle", valor: l(CALLES, det.calle) });
+  const mejoras = (det.mejoras ?? []).map((m) => MEJORAS_DETALLE.find((x) => x.value === m)?.label).filter(Boolean);
+  if (mejoras.length) f.push({ etiqueta: "Mejoras", valor: mejoras.join(", ") });
+  if (det.lat != null && det.lng != null) f.push({ etiqueta: "Coordenadas", valor: `${det.lat.toFixed(6)}, ${det.lng.toFixed(6)}` });
   return f;
 }
 
