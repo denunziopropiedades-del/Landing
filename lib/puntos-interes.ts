@@ -67,18 +67,18 @@ type Elemento = {
   tags?: Record<string, string>;
 };
 
-const FILTROS_OSM: { filtro: string; rubro: (t: Record<string, string>) => ClaveRubro | null }[] = [
+const FILTROS_OSM: { filtro: string; radio?: number; rubro: (t: Record<string, string>) => ClaveRubro | null }[] = [
   { filtro: '["railway"="station"]', rubro: (t) => (t.railway === "station" ? "estacion" : null) },
   { filtro: '["amenity"="bus_station"]', rubro: (t) => (t.amenity === "bus_station" ? "terminal" : null) },
-  { filtro: '["highway"="bus_stop"]', rubro: (t) => (t.highway === "bus_stop" ? "parada" : null) },
-  { filtro: '["amenity"="school"]', rubro: (t) => (t.amenity === "school" ? "escuela" : null) },
-  { filtro: '["amenity"="kindergarten"]', rubro: (t) => (t.amenity === "kindergarten" ? "jardin" : null) },
+  { filtro: '["highway"="bus_stop"]', radio: 1500, rubro: (t) => (t.highway === "bus_stop" ? "parada" : null) },
+  { filtro: '["amenity"="school"]', radio: 3000, rubro: (t) => (t.amenity === "school" ? "escuela" : null) },
+  { filtro: '["amenity"="kindergarten"]', radio: 3000, rubro: (t) => (t.amenity === "kindergarten" ? "jardin" : null) },
   { filtro: '["amenity"~"^(university|college)$"]', rubro: (t) => (t.amenity === "university" || t.amenity === "college" ? "universidad" : null) },
   { filtro: '["amenity"="hospital"]', rubro: (t) => (t.amenity === "hospital" ? "hospital" : null) },
   { filtro: '["amenity"~"^(clinic|doctors)$"]', rubro: (t) => (t.amenity === "clinic" || t.amenity === "doctors" ? "salud" : null) },
-  { filtro: '["amenity"="pharmacy"]', rubro: (t) => (t.amenity === "pharmacy" ? "farmacia" : null) },
-  { filtro: '["leisure"="park"]', rubro: (t) => (t.leisure === "park" ? "plaza" : null) },
-  { filtro: '["place"="square"]', rubro: (t) => (t.place === "square" ? "plaza" : null) },
+  { filtro: '["amenity"="pharmacy"]', radio: 2500, rubro: (t) => (t.amenity === "pharmacy" ? "farmacia" : null) },
+  { filtro: '["leisure"="park"]', radio: 2000, rubro: (t) => (t.leisure === "park" ? "plaza" : null) },
+  { filtro: '["place"="square"]', radio: 2000, rubro: (t) => (t.place === "square" ? "plaza" : null) },
   { filtro: '["shop"="supermarket"]', rubro: (t) => (t.shop === "supermarket" ? "super" : null) },
   { filtro: '["amenity"="police"]', rubro: (t) => (t.amenity === "police" ? "policia" : null) },
   { filtro: '["amenity"="bank"]', rubro: (t) => (t.amenity === "bank" ? "banco" : null) },
@@ -89,13 +89,14 @@ type ResultadoOsm = { candidatos: Candidato[]; trenes: string[]; colectivos: str
 
 async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null> {
   const aqui = `${lat},${lng}`;
-  const pois = FILTROS_OSM.map((f) => `nwr${f.filtro}(around:${RADIO_M},${aqui});`).join("");
+  // Radios acotados por rubro para que la consulta sea liviana y responda rápido.
+  const pois = FILTROS_OSM.map((f) => `nwr${f.filtro}(around:${f.radio ?? RADIO_M},${aqui});`).join("");
   const query =
     `[out:json][timeout:25];` +
     `(${pois})->.p;.p out center tags;` +
     `rel["route"="bus"](around:${RADIO_COLECTIVO_M},${aqui})->.b;.b out tags;` +
     `rel["route"="train"](around:${RADIO_TREN_M},${aqui})->.t;.t out tags;` +
-    `way["highway"~"^(motorway|trunk|primary|secondary)$"](around:${RADIO_RUTAS_M},${aqui})->.r;.r out tags geom;`;
+    `way["highway"~"^(motorway|trunk|primary)$"](around:${RADIO_RUTAS_M},${aqui})->.r;.r out tags geom;`;
   // El servidor principal de Overpass suele estar saturado: se consulta en paralelo a varios
   // servidores públicos y se usa la primera respuesta válida.
   let elementos: Elemento[];
