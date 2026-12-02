@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { buscarPuntosDeInteres, geocodificar } from "@/lib/puntos-interes";
+import { nombrePartido } from "@/lib/zonas";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { sendNotificationEmail } from "@/lib/email";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -13,6 +15,8 @@ import {
   usd,
   valoresDesdeFilas,
 } from "@/lib/tasador";
+
+export const maxDuration = 60;
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://matulotes.app").replace(/\/+$/, "");
@@ -58,7 +62,7 @@ export async function POST(request: Request) {
       { tipo: "contacto", nombre, email: email ?? "", telefono, mensaje: "", observaciones: resumen, estado: "nuevo" },
       origenDesdeRequest(request)
     );
-    const { error } = await supabase.from("tasaciones").insert({
+    const { data: nueva, error } = await supabase.from("tasaciones").insert({
       nombre,
       telefono,
       email,
@@ -69,9 +73,28 @@ export async function POST(request: Request) {
       datos,
       resultado,
       lead_id: lead.id ?? null,
-    });
+    }).select("id").single();
     // Si todavía no se corrió sql-tasador.sql el pedido igual queda en el CRM y se avisa por mail.
     if (error) console.error("No se pudo guardar la tasación", error);
+
+    // Ubicación y puntos de interés automáticos (después de responder, para no demorar al visitante).
+    const direccion = datos.direccion?.trim();
+    if (nueva?.id && direccion) {
+      after(async () => {
+        try {
+          const u = await geocodificar(direccion, datos.localidad ?? null, nombrePartido(datos.partido));
+          if (!u) return;
+          const puntos = await buscarPuntosDeInteres(u.lat, u.lng);
+          await supabase
+            .from("tasaciones")
+            .update({ detalles: { lat: u.lat, lng: u.lng, puntos, ubicacionAuto: { fuente: u.fuente, texto: u.texto } } })
+            .eq("id", nueva.id)
+            .is("detalles", null);
+        } catch (err) {
+          console.error("No se pudo ubicar la tasación", err);
+        }
+      });
+    }
   }
 
   try {

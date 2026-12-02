@@ -26,8 +26,8 @@ import {
   type DetallesTasacion,
   type Tasacion,
 } from "@/lib/tasador";
-import { formatoDistancia } from "@/lib/puntos-interes";
-import { generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction } from "@/lib/admin/tasador-actions";
+import { formatoDistancia, fuentesDe } from "@/lib/puntos-interes";
+import { generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction, ubicarPorDireccionAction } from "@/lib/admin/tasador-actions";
 
 const input = "w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-brand-black outline-none focus:border-brand-green-700";
 const boton = "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -106,6 +106,18 @@ export function FichaDetalles({
       { enableHighAccuracy: true, timeout: 15000 }
     );
   };
+
+  const [ubicacionTexto, setUbicacionTexto] = useState<string | null>(
+    previo.ubicacionAuto ? `Ubicación encontrada automáticamente en ${previo.ubicacionAuto.fuente}: ${previo.ubicacionAuto.texto}. Confirmala antes de generar la tasación.` : null
+  );
+  const ubicarPorDireccion = () =>
+    startTransition(async () => {
+      setError(null);
+      const r = await ubicarPorDireccionAction(t.id);
+      if (!r.ok) return setError(r.error);
+      setCoordTexto(`${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`);
+      setUbicacionTexto(`Encontrada en ${r.fuente}: ${r.texto}. Revisá que sea correcta.`);
+    });
 
   const guardar = () => {
     const det = fichaLimpia();
@@ -224,8 +236,14 @@ export function FichaDetalles({
         <button type="button" onClick={usarUbicacion} className={`${boton} shrink-0 border border-black/15 text-brand-black/80`}>
           <LocateFixed className="h-4 w-4" /> Usar mi ubicación
         </button>
+        {t.direccion && (
+          <button type="button" disabled={pendiente} onClick={ubicarPorDireccion} className={`${boton} shrink-0 border border-black/15 text-brand-black/80`}>
+            <MapPin className="h-4 w-4" /> Buscar por dirección
+          </button>
+        )}
       </div>
-      <p className="mt-1 text-xs text-brand-black/50">Con las coordenadas se buscan los puntos de interés cercanos en OpenStreetMap (distancias en línea recta).</p>
+      {ubicacionTexto && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{ubicacionTexto}</p>}
+      <p className="mt-1 text-xs text-brand-black/50">Con las coordenadas se buscan los puntos de interés cercanos en Google Maps y OpenStreetMap (distancias en línea recta).</p>
 
       <label className={`${campo} mt-4`}>
         Notas de la inspección (salen en el informe)
@@ -263,7 +281,7 @@ export function FichaDetalles({
       {(t.detalles?.puntos?.length ?? 0) > 0 && (
         <div className="mt-4 rounded-lg bg-sky-50 p-3 text-sm">
           <p className="flex items-center gap-2 font-bold text-sky-900">
-            <MapPin className="h-4 w-4" /> Puntos de interés (OpenStreetMap)
+            <MapPin className="h-4 w-4" /> Puntos de interés ({fuentesDe(t.detalles!.puntos!)})
           </p>
           {[...new Set(t.detalles!.puntos!.map((p) => p.grupo ?? "Otros"))].map((g) => (
             <div key={g} className="mt-2">

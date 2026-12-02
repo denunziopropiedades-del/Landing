@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { INSTITUCION, fechaAr } from "@/lib/docs-clientes/compartido";
 import { EncabezadoInstitucional, PieInstitucional } from "@/components/docs-clientes/Institucional";
-import { formatoDistancia } from "@/lib/puntos-interes";
+import { formatoDistancia, fuentesDe } from "@/lib/puntos-interes";
 import { caracteristicas, descripcionInmueble, informeEfectivo, mapTasacion, promedioComparables, unitarioComparable, usd } from "@/lib/tasador";
 
 export const metadata: Metadata = {
@@ -79,7 +79,7 @@ export default async function InformeTasacionPage({ params }: { params: Promise<
                 </dl>
               </div>
             ))}
-            <p className="mt-2 text-xs text-slate-500">Fuente: OpenStreetMap. Distancias aproximadas en línea recta.</p>
+            <p className="mt-2 text-xs text-slate-500">Fuente: {fuentesDe(t.detalles!.puntos!)}. Distancias aproximadas en línea recta.</p>
           </section>
         )}
 

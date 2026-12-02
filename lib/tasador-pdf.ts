@@ -1,7 +1,7 @@
 import { INSTITUCION, fechaAr } from "@/lib/docs-clientes/compartido";
 import { FIRMA_MARTILLERO_PNG_B64 } from "@/lib/docs-clientes/firma-martillero";
 import { nombrePartido } from "@/lib/zonas";
-import { formatoDistancia } from "@/lib/puntos-interes";
+import { formatoDistancia, fuentesDe } from "@/lib/puntos-interes";
 import {
   TIPOS_TASADOR,
   caracteristicas,
@@ -140,7 +140,7 @@ export async function generarPdfTasacion(t: Tasacion): Promise<Buffer> {
         [2]
       );
     }
-    parrafo("Fuente: OpenStreetMap. Distancias aproximadas en línea recta desde las coordenadas del inmueble.", 8.5);
+    parrafo(`Fuente: ${fuentesDe(puntos)}. Distancias aproximadas en línea recta desde las coordenadas del inmueble.`, 8.5);
   }
 
   seccion("Metodología y ajustes");
