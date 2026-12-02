@@ -73,7 +73,7 @@ export default function LandingPage() {
                 </span>
                 <span className="flex flex-1 flex-col gap-0.5">
                   <span className="text-base font-bold">{a.nombre}</span>
-                  <span className="text-[13px] text-[#5B6B62]">{a.telefono}</span>
+                  <span className="text-[13px] text-[#5B6B62]">Consultas por WhatsApp</span>
                 </span>
                 <span className="flex items-center gap-1.5 rounded-full bg-[#08743E] px-3.5 py-2.5 text-[13px] font-bold text-white">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

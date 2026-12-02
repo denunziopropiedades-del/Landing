@@ -18,7 +18,7 @@ async function nuevoDoc(titulo: string, subtitulo: string) {
   const doc = new PDFDocument({ size: "A4", margin: 50 });
   doc.fontSize(16).fillColor("#0f1b2d").font("Helvetica-Bold").text(EMISOR);
   doc.fontSize(8.5).fillColor("#555555").font("Helvetica").text(MATRICULA);
-  doc.text("WhatsApp: 11-2742-4512 · 11-6136-5523");
+  doc.text("WhatsApp: 11-2742-4512");
   doc.moveDown(0.8);
   doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor("#6cc72f").lineWidth(2).stroke();
   doc.moveDown(0.8);

@@ -43,7 +43,7 @@ export const CONFIG_POR_DEFECTO: ConfigArca = {
   entorno: "homologacion",
   emisionAutomatica: false,
   topeIdentificacion: 10000000,
-  telefonos: "11-2742-4512 · 11-6136-5523",
+  telefonos: "11-2742-4512",
   web: "matulotes.app",
 };
 

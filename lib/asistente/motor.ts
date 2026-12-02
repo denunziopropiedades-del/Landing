@@ -42,7 +42,7 @@ export type ConfigAsistente = {
 export const INFO_NEGOCIO_DEFECTO = `DE NUNZIO NEGOCIOS INMOBILIARIOS — marca MATULOTES (web: matulotes.app).
 Matías De Nunzio, Martillero Público y Corredor Inmobiliario, Mat. 7886.
 Zona de trabajo: San Vicente y Presidente Perón (principal); también Brandsen, General Paz, Cañuelas, Monte, Lobos, Roque Pérez, Saladillo, Magdalena y Punta Indio.
-WhatsApp comerciales: 11-2742-4512 y 11-6136-5523.
+WhatsApp comercial: 11-2742-4512.
 Visitas: todos los días (lunes a lunes), turnos de 8 a 18 hs. Al llegar, preguntar por Matías De Nunzio. Para agendar se necesita nombre y mail.
 Reservas: se reserva con una seña. Honorarios profesionales: 3% sobre el monto total de la operación. La seña no se devuelve si la operación se cancela, se anula o se cae el acuerdo.
 También hacemos tasaciones y administración de alquileres.

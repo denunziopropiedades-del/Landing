@@ -15,7 +15,6 @@ const CONTACTO_TEXTO = [
   "",
   "📲 Consultas por WhatsApp:",
   "11-2742-4512",
-  "11-6136-5523",
   SITE_URL,
   "",
   "De Nunzio Negocios Inmobiliarios",
