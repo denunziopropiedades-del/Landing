@@ -86,7 +86,6 @@ const FILTROS_OSM: { filtro: string; rubro: (t: Record<string, string>) => Clave
 
 type ResultadoOsm = { candidatos: Candidato[]; trenes: string[]; colectivos: string[]; vias: { nombre: string; distancia: number }[] };
 
-const recorrido = (t: Record<string, string>) => (t.from && t.to ? `${t.from} – ${t.to}` : "");
 
 async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null> {
   const aqui = `${lat},${lng}`;
@@ -120,7 +119,9 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
     return null;
   }
 
-  const trenes = new Set<string>();
+  // Las líneas vienen cargadas por sentido (ida y vuelta) y por servicio: se unen por sus cabeceras.
+  const trenes = new Map<string, string>();
+  const cabecera = (x: string) => x.replace(/^plaza\s+/i, "").trim();
   const colectivos = new Set<string>();
   const vias = new Map<string, number>();
   const candidatos: Candidato[] = [];
@@ -131,8 +132,10 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
       if (t.route === "train") {
         const nombre = (t.name ?? t.ref ?? "").trim();
         if (!nombre) continue;
-        const r = recorrido(t);
-        trenes.add(r ? `${nombre.split(":")[0].trim()}: ${r}` : nombre);
+        const linea = nombre.split(":")[0].replace(/\s*-\s*r[aá]pido/i, "").trim();
+        const extremos = t.from && t.to ? [cabecera(t.from), cabecera(t.to)].sort((a, b) => a.localeCompare(b, "es")) : null;
+        const clave = extremos ? extremos.join("|").toLowerCase() : nombre.toLowerCase();
+        if (!trenes.has(clave)) trenes.set(clave, extremos ? `${linea}: ${extremos.join(" – ")}` : nombre);
       } else if (t.route === "bus" && (t.ref ?? "").trim()) {
         colectivos.add((t.ref ?? "").trim());
       }
@@ -159,7 +162,7 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
 
   return {
     candidatos,
-    trenes: [...trenes].sort(),
+    trenes: [...trenes.values()].sort(),
     colectivos: [...colectivos].sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
     vias: [...vias.entries()]
       .map(([nombre, distancia]) => ({ nombre, distancia }))
