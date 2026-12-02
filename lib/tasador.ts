@@ -208,7 +208,7 @@ export function valorCoef(coef: Coeficientes | null | undefined, key: string, va
 }
 
 /** Punto de interés de OpenStreetMap. Sin distancia = líneas de tren o colectivo que pasan por la zona. */
-export type PuntoInteres = { nombre: string; categoria: string; grupo?: string; distancia?: number };
+export type PuntoInteres = { nombre: string; categoria: string; grupo?: string; distancia?: number; fuente?: string };
 
 const opt = z.string().max(30).optional();
 const cant = z.number().int().min(0).max(50).optional();
@@ -245,6 +245,8 @@ export type DetallesTasacion = z.infer<typeof detallesSchema> & {
   /** Desglose del cálculo con la ficha completa (botón "Generar tasación final"). */
   desgloseFinal?: RenglonDesglose[];
   generadoEn?: string;
+  /** Ubicación encontrada sola a partir de la dirección (a confirmar por la inmobiliaria). */
+  ubicacionAuto?: { fuente: string; texto: string };
 };
 
 /** Acepta "-34.92, -58.36", un link de Google Maps (…@-34.92,-58.36… o …q=-34.92,-58.36…) o "34.92°S 58.36°W". */

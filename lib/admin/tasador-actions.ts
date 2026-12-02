@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getPerfilActual, requireRole, AdminActionError } from "@/lib/admin/auth";
 import { registrarActividad } from "@/lib/admin/activity";
-import { PARTIDOS } from "@/lib/zonas";
+import { PARTIDOS, nombrePartido } from "@/lib/zonas";
 import { normalizarTelefono } from "@/lib/leads";
-import { buscarPuntosDeInteres } from "@/lib/puntos-interes";
+import { buscarPuntosDeInteres, geocodificar } from "@/lib/puntos-interes";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
@@ -349,6 +349,22 @@ export async function eliminarTasacionAction(id: string): Promise<Resultado> {
     await registrarActividad(perfil, "eliminar", "tasacion", id, { nombre: fila?.nombre });
     refrescar();
     return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Busca las coordenadas a partir de la dirección cargada (Google Maps y, si no, OpenStreetMap). */
+export async function ubicarPorDireccionAction(id: string): Promise<Resultado<{ lat: number; lng: number; fuente: string; texto: string }>> {
+  try {
+    await requireRole("administrador", "supervisor");
+    const admin = (await getSupabaseAdminClient())!;
+    const { data: fila } = await admin.from("tasaciones").select("direccion, localidad, partido").eq("id", id).maybeSingle();
+    if (!fila) throw new AdminActionError("No se encontró la tasación.");
+    if (!fila.direccion) throw new AdminActionError("El pedido no tiene dirección cargada.");
+    const u = await geocodificar(String(fila.direccion), (fila.localidad as string | null) ?? null, nombrePartido(String(fila.partido)));
+    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión en Google Maps ni en OpenStreetMap. Cargá las coordenadas a mano.");
+    return { ok: true, ...u };
   } catch (err) {
     return fail(err);
   }
