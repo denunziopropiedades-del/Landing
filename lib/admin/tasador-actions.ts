@@ -6,6 +6,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getPerfilActual, requireRole, AdminActionError } from "@/lib/admin/auth";
 import { registrarActividad } from "@/lib/admin/activity";
 import { PARTIDOS } from "@/lib/zonas";
+import { normalizarTelefono } from "@/lib/leads";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
@@ -92,10 +93,28 @@ export async function guardarValoresZonaAction(partido: string, valores: Record<
   }
 }
 
-export async function actualizarTasacionAction(id: string, cambios: { estado?: EstadoTasacion; notas?: string }): Promise<Resultado> {
+export async function actualizarTasacionAction(
+  id: string,
+  cambios: { estado?: EstadoTasacion; notas?: string; nombre?: string; telefono?: string; email?: string }
+): Promise<Resultado> {
   try {
     const perfil = await requireRole("administrador", "supervisor");
-    const fila: Record<string, string> = {};
+    const fila: Record<string, string | null> = {};
+    if (cambios.nombre !== undefined) {
+      const nombre = cambios.nombre.trim().slice(0, 160);
+      if (nombre.length < 2) throw new AdminActionError("Ingresá el nombre del propietario.");
+      fila.nombre = nombre;
+    }
+    if (cambios.telefono !== undefined) {
+      const tel = normalizarTelefono(cambios.telefono);
+      if (tel.length !== 10) throw new AdminActionError("Revisá el teléfono: tiene que tener característica y número (ej. 11 6437-6906).");
+      fila.telefono = `549${tel}`;
+    }
+    if (cambios.email !== undefined) {
+      const email = cambios.email.trim().toLowerCase().slice(0, 200);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AdminActionError("Revisá el mail.");
+      fila.email = email || null;
+    }
     if (cambios.estado) {
       if (!ESTADOS_TASACION.some((e) => e.value === cambios.estado)) throw new AdminActionError("Estado inválido.");
       fila.estado = cambios.estado;
