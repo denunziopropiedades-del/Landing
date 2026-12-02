@@ -143,7 +143,7 @@ export function FichaDetalles({
       onGenerado({ minimo: r.minimo, central: r.central, maximo: r.maximo, publicacion: r.publicacion });
       setAviso(
         `Tasación final generada: ${usd(r.central)} (${usd(r.minimo)} a ${usd(r.maximo)}), publicación ${usd(r.publicacion)}.` +
-          (det.lat != null ? (r.puntos ? ` Se encontraron ${r.puntos} puntos de interés.` : " No se encontraron puntos de interés con nombre en 4 km.") : "") +
+          (det.lat != null ? (r.puntos ? ` Se encontraron ${r.puntos} puntos de interés.` : " Los servidores de mapas no respondieron: volvé a tocar «Generar tasación final» en unos minutos para traer los puntos de interés.") : "") +
           " Revisá los valores en el informe y guardalo o aprobalo."
       );
       router.refresh();

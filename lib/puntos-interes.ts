@@ -11,6 +11,13 @@ import type { PuntoInteres } from "@/lib/tasador";
 
 const USER_AGENT = "matulotes.app tasador (+https://matulotes.app)";
 
+const SERVIDORES_OVERPASS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+];
+
 /** Orden de los grupos en el informe. */
 export const GRUPOS_PUNTOS = ["Transporte", "Accesos", "Educación", "Salud", "Plazas y espacios verdes", "Comercios", "Seguridad", "Bancos"] as const;
 
@@ -90,17 +97,26 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
     `rel["route"="bus"](around:${RADIO_COLECTIVO_M},${aqui})->.b;.b out tags;` +
     `rel["route"="train"](around:${RADIO_TREN_M},${aqui})->.t;.t out tags;` +
     `way["highway"~"^(motorway|trunk|primary|secondary)$"](around:${RADIO_RUTAS_M},${aqui})->.r;.r out tags geom;`;
+  // El servidor principal de Overpass suele estar saturado: se consulta en paralelo a varios
+  // servidores públicos y se usa la primera respuesta válida.
   let elementos: Elemento[];
   try {
-    const res = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: AbortSignal.timeout(25_000),
-    });
-    if (!res.ok) return null;
-    elementos = ((await res.json()) as { elements?: Elemento[] }).elements ?? [];
-  } catch {
+    elementos = await Promise.any(
+      SERVIDORES_OVERPASS.map(async (url) => {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: AbortSignal.timeout(28_000),
+        });
+        if (!res.ok) throw new Error(`${url} ${res.status}`);
+        const json = (await res.json()) as { elements?: Elemento[]; remark?: string };
+        if (!json.elements) throw new Error(`${url} sin datos`);
+        return json.elements;
+      })
+    );
+  } catch (err) {
+    console.error("Puntos de interés: ningún servidor de OpenStreetMap respondió", err instanceof AggregateError ? err.errors.map(String) : err);
     return null;
   }
 
