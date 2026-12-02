@@ -61,17 +61,24 @@ export default async function InformeTasacionPage({ params }: { params: Promise<
 
         {(t.detalles?.puntos?.length ?? 0) > 0 && (
           <section className="rounded-2xl bg-white p-5 shadow-sm">
-            <p className="text-sm font-bold text-slate-900">Ubicación y entorno</p>
-            <dl className="mt-2 divide-y divide-slate-100 text-sm">
-              {t.detalles!.puntos!.map((p, i) => (
-                <div key={i} className="flex justify-between gap-4 py-2">
-                  <dt className="text-slate-500">
-                    {p.categoria}: <span className="text-slate-900">{p.nombre}</span>
-                  </dt>
-                  <dd className="shrink-0 text-right font-medium text-slate-900">{formatoDistancia(p.distancia)}</dd>
-                </div>
-              ))}
-            </dl>
+            <p className="text-sm font-bold text-slate-900">Ubicación, accesos y puntos de interés</p>
+            {[...new Set(t.detalles!.puntos!.map((p) => p.grupo ?? "Otros"))].map((g) => (
+              <div key={g} className="mt-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-[#3f8f1a]">{g}</p>
+                <dl className="mt-1 divide-y divide-slate-100 text-sm">
+                  {t.detalles!.puntos!
+                    .filter((p) => (p.grupo ?? "Otros") === g)
+                    .map((p, i) => (
+                      <div key={i} className="flex justify-between gap-4 py-2">
+                        <dt className="text-slate-500">
+                          {p.categoria}: <span className="text-slate-900">{p.nombre}</span>
+                        </dt>
+                        <dd className="shrink-0 text-right font-medium text-slate-900">{formatoDistancia(p.distancia)}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </div>
+            ))}
             <p className="mt-2 text-xs text-slate-500">Fuente: OpenStreetMap. Distancias aproximadas en línea recta.</p>
           </section>
         )}

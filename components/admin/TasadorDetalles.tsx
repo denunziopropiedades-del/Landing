@@ -265,16 +265,23 @@ export function FichaDetalles({
           <p className="flex items-center gap-2 font-bold text-sky-900">
             <MapPin className="h-4 w-4" /> Puntos de interés (OpenStreetMap)
           </p>
-          <ul className="mt-2 space-y-1 text-sky-900/80">
-            {t.detalles!.puntos!.map((p, i) => (
-              <li key={i} className="flex justify-between gap-3">
-                <span>
-                  {p.categoria}: {p.nombre}
-                </span>
-                <span className="shrink-0">{formatoDistancia(p.distancia)}</span>
-              </li>
-            ))}
-          </ul>
+          {[...new Set(t.detalles!.puntos!.map((p) => p.grupo ?? "Otros"))].map((g) => (
+            <div key={g} className="mt-2">
+              <p className="text-xs font-bold uppercase text-sky-900">{g}</p>
+              <ul className="mt-1 space-y-1 text-sky-900/80">
+                {t.detalles!.puntos!
+                  .filter((p) => (p.grupo ?? "Otros") === g)
+                  .map((p, i) => (
+                    <li key={i} className="flex justify-between gap-3">
+                      <span>
+                        {p.categoria}: {p.nombre}
+                      </span>
+                      <span className="shrink-0">{formatoDistancia(p.distancia)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
     </div>
