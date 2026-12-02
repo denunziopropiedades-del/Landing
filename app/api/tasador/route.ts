@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { buscarPuntosDeInteres, geocodificar } from "@/lib/puntos-interes";
+import { lineasCercanas } from "@/lib/transporte";
 import { nombrePartido } from "@/lib/zonas";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { sendNotificationEmail } from "@/lib/email";
@@ -84,7 +85,7 @@ export async function POST(request: Request) {
         try {
           const u = await geocodificar(direccion, datos.localidad ?? null, nombrePartido(datos.partido));
           if (!u) return;
-          const puntos = await buscarPuntosDeInteres(u.lat, u.lng);
+          const puntos = await buscarPuntosDeInteres(u.lat, u.lng, lineasCercanas(supabase, u.lat, u.lng, 1000));
           await supabase
             .from("tasaciones")
             .update({ detalles: { lat: u.lat, lng: u.lng, puntos, ubicacionAuto: { fuente: u.fuente, texto: u.texto } } })

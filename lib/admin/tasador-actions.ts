@@ -9,6 +9,7 @@ import { registrarActividad } from "@/lib/admin/activity";
 import { PARTIDOS, nombrePartido } from "@/lib/zonas";
 import { normalizarTelefono } from "@/lib/leads";
 import { buscarPuntosDeInteres, geocodificar } from "@/lib/puntos-interes";
+import { lineasCercanas } from "@/lib/transporte";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
@@ -153,8 +154,10 @@ export async function generarTasacionFinalAction(
       det.puntos = mismas ? t.detalles?.puntos : [];
       const { lat, lng } = det as { lat: number; lng: number };
       after(async () => {
+        // Se buscan en paralelo con los mapas (la primera vez importa los recorridos oficiales).
+        const lineas = lineasCercanas(admin, lat, lng, 1000);
         for (let intento = 0; intento < 2; intento++) {
-          const nuevos = await buscarPuntosDeInteres(lat, lng);
+          const nuevos = await buscarPuntosDeInteres(lat, lng, lineas);
           if (!nuevos.length) continue;
           const { data: actual } = await admin.from("tasaciones").select("detalles").eq("id", id).maybeSingle();
           const d = (actual?.detalles ?? {}) as DetallesTasacion;
