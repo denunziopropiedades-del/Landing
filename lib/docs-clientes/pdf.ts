@@ -233,7 +233,52 @@ function sello(doc: Doc, cx: number, cy: number) {
 }
 
 /** Líneas de firma con el sello de matrícula en el medio. */
-export type FirmaCliente = { png: Buffer; fecha: string; email: string | null };
+export type FirmaCliente = { png: Buffer; fecha: string; email: string | null; ip?: string | null; userAgent?: string | null };
+
+/** IP con la última parte oculta, por privacidad (ej. 181.45.xxx.xxx). */
+function ipOculta(ip: string | null | undefined): string {
+  const v = String(ip ?? "").trim();
+  if (!v) return "No registrada";
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) return v.split(".").slice(0, 2).join(".") + ".xxx.xxx";
+  if (v.includes(":")) return v.split(":").slice(0, 3).join(":") + ":xxxx:xxxx";
+  return v;
+}
+
+/** Dispositivo y navegador legibles a partir del user agent. */
+function dispositivo(ua: string | null | undefined): string {
+  const u = String(ua ?? "");
+  if (!u) return "No registrado";
+  const so = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Mac OS X|Macintosh/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux" : "Otro";
+  const nav = /Edg\//.test(u) ? "Edge" : /SamsungBrowser/.test(u) ? "Samsung Internet" : /CriOS|Chrome\//.test(u) ? "Chrome" : /FxiOS|Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : "Navegador";
+  return `${so} · ${nav}`;
+}
+
+const fechaHoraAr = (iso: string) =>
+  new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" }) + " hs (hora de Argentina)";
+
+/** Recuadro con los datos de seguridad de cada firmante (solo en documentos firmados online). */
+function constanciaFirma(doc: Doc, d: DocEmitido, f: FirmaCliente, nombreFirmante: string, rol: string) {
+  asegurarEspacio(doc, 250);
+  doc.y += 14;
+  titulo(doc, "Constancia de firma electrónica");
+  fila(doc, "Documento", `${NOMBRE_TIPO[d.tipo]} N.º ${d.numero} · Código de verificación ${d.codigoVerificacion}`, false);
+  if (d.pdfSha256) fila(doc, "Huella del documento (SHA-256)", d.pdfSha256, false);
+  finTabla(doc);
+  titulo(doc, `Firmante 1: ${rol}`);
+  fila(doc, "Nombre y DNI", nombreFirmante, false);
+  fila(doc, "Fecha y hora de firma", fechaHoraAr(f.fecha), false);
+  fila(doc, "Identidad verificada", f.email ? `Código de un solo uso enviado a ${f.email}` : "Código de un solo uso", false);
+  fila(doc, "Dirección IP", ipOculta(f.ip), false);
+  fila(doc, "Dispositivo", dispositivo(f.userAgent), false);
+  fila(doc, "Firma", "Manuscrita, hecha con el dedo en pantalla", false);
+  finTabla(doc);
+  titulo(doc, "Firmante 2: Inmobiliaria");
+  fila(doc, "Nombre", `${INSTITUCION.titular} · ${INSTITUCION.titulo} · Mat. ${matriculaCorta().replace(/\D/g, "")}`, false);
+  fila(doc, "Fecha y hora de emisión", fechaHoraAr(d.emitidoEn), false);
+  if (d.emitidoPorEmail) fila(doc, "Emitido por", d.emitidoPorEmail, false);
+  fila(doc, "Firma", "Firma y sello profesional estampados", false);
+  finTabla(doc);
+}
 
 const FIRMA_MARTILLERO = Buffer.from(FIRMA_MARTILLERO_PNG_B64, "base64");
 
@@ -328,6 +373,7 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
     parrafos(doc, r.condiciones, true);
 
     firmas(doc, `${d.clienteNombre}${d.clienteDni ? ` · DNI ${d.clienteDni}` : ""}`, firmaInmobiliaria, firmaCliente);
+    if (firmaCliente) constanciaFirma(doc, d, firmaCliente, `${d.clienteNombre}${d.clienteDni ? ` · DNI ${d.clienteDni}` : ""}`, "Cliente");
   } else if (d.tipo === "autorizacion_venta") {
     const a = d.datos as DatosAutorizacionVenta;
     titulo(doc, "Propietario");
@@ -351,6 +397,7 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
     parrafos(doc, a.clausulas, false);
 
     firmas(doc, `${d.clienteNombre} · Propietario`, firmaInmobiliaria, firmaCliente);
+    if (firmaCliente) constanciaFirma(doc, d, firmaCliente, `${d.clienteNombre}${d.clienteDni ? ` · DNI ${d.clienteDni}` : ""}`, "Propietario");
   } else {
     const ld = d.datos as DatosLibreDeuda;
     titulo(doc, "Certificación");
