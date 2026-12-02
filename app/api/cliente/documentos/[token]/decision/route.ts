@@ -89,7 +89,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   let pdfFirmado: Buffer | null = null;
   if (decision === "aceptado" && firmaPng && doc.pdfPath) {
     try {
-      pdfFirmado = await generarPdfDocumento(doc, { png: firmaPng, fecha: ahora, email: otp.enviado_a ?? null });
+      pdfFirmado = await generarPdfDocumento(doc, { png: firmaPng, fecha: ahora, email: otp.enviado_a ?? null, ip, userAgent: request.headers.get("user-agent") });
       const ruta = doc.pdfPath.replace(/\.pdf$/i, "") + "-firmado.pdf";
       const { error: eUp } = await admin.storage.from(BUCKET).upload(ruta, pdfFirmado, { contentType: "application/pdf", upsert: true });
       if (eUp) throw eUp;
