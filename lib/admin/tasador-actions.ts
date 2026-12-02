@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { getPerfilActual, requireRole, AdminActionError } from "@/lib/admin/auth";
 import { registrarActividad } from "@/lib/admin/activity";
@@ -126,7 +127,7 @@ export async function guardarCoeficientesAction(valores: Record<string, number>)
 export async function generarTasacionFinalAction(
   id: string,
   detalles: DetallesTasacion
-): Promise<Resultado<{ minimo: number; central: number; maximo: number; publicacion: number; puntos: number }>> {
+): Promise<Resultado<{ minimo: number; central: number; maximo: number; publicacion: number; puntos: number; buscandoPuntos: boolean }>> {
   try {
     const perfil = await requireRole("administrador", "supervisor");
     const parsed = detallesSchema.safeParse(detalles);
@@ -144,11 +145,30 @@ export async function generarTasacionFinalAction(
     const zona = valoresDesdeFilas(val)[t.partido];
     if (!zona) throw new AdminActionError("No hay valores de referencia para ese partido.");
 
-    if (det.lat != null && det.lng != null) {
-      // Se consultan siempre de nuevo: si OpenStreetMap no responde, se conservan los anteriores.
-      const nuevos = await buscarPuntosDeInteres(det.lat, det.lng);
+    // Los puntos de interés se buscan después de responder (los servidores de mapas pueden tardar):
+    // mientras tanto se conservan los anteriores si las coordenadas no cambiaron.
+    const conCoordenadas = det.lat != null && det.lng != null;
+    if (conCoordenadas) {
       const mismas = t.detalles?.lat === det.lat && t.detalles?.lng === det.lng;
-      det.puntos = nuevos.length ? nuevos : mismas ? t.detalles?.puntos : [];
+      det.puntos = mismas ? t.detalles?.puntos : [];
+      const { lat, lng } = det as { lat: number; lng: number };
+      after(async () => {
+        for (let intento = 0; intento < 2; intento++) {
+          const nuevos = await buscarPuntosDeInteres(lat, lng);
+          if (!nuevos.length) continue;
+          const { data: actual } = await admin.from("tasaciones").select("detalles").eq("id", id).maybeSingle();
+          const d = (actual?.detalles ?? {}) as DetallesTasacion;
+          if (d.lat !== lat || d.lng !== lng) return; // cambiaron las coordenadas mientras tanto
+          await admin.from("tasaciones").update({ detalles: { ...d, puntos: nuevos } }).eq("id", id);
+          try {
+            refrescar();
+          } catch {
+            /* la próxima carga del panel ya los muestra */
+          }
+          return;
+        }
+        console.error("Puntos de interés: sin respuesta de los servidores de mapas para la tasación", id);
+      });
     }
 
     const r = calcularTasacion(t.datos, zona, det, coeficientesDesdeFilas(coefFilas));
@@ -167,7 +187,7 @@ export async function generarTasacionFinalAction(
     if (error) throw error;
     await registrarActividad(perfil, "generar", "tasacion_final", id, { central: r.central, puntos: det.puntos?.length ?? 0 });
     refrescar();
-    return { ok: true, minimo: r.minimo, central: r.central, maximo: r.maximo, publicacion: r.publicacion, puntos: det.puntos?.length ?? 0 };
+    return { ok: true, minimo: r.minimo, central: r.central, maximo: r.maximo, publicacion: r.publicacion, puntos: det.puntos?.length ?? 0, buscandoPuntos: conCoordenadas };
   } catch (err) {
     return fail(err);
   }
