@@ -207,7 +207,8 @@ export function valorCoef(coef: Coeficientes | null | undefined, key: string, va
   return GRUPOS_COEF.find((g) => g.key === key)?.opciones.find((o) => o.value === value)?.valor ?? (GRUPOS_COEF.find((g) => g.key === key)?.tipo === "factor" ? 1 : 0);
 }
 
-export type PuntoInteres = { nombre: string; categoria: string; distancia: number };
+/** Punto de interés de OpenStreetMap. Sin distancia = líneas de tren o colectivo que pasan por la zona. */
+export type PuntoInteres = { nombre: string; categoria: string; grupo?: string; distancia?: number };
 
 const opt = z.string().max(30).optional();
 const cant = z.number().int().min(0).max(50).optional();

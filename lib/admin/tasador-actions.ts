@@ -145,8 +145,10 @@ export async function generarTasacionFinalAction(
     if (!zona) throw new AdminActionError("No hay valores de referencia para ese partido.");
 
     if (det.lat != null && det.lng != null) {
-      const mismas = t.detalles?.lat === det.lat && t.detalles?.lng === det.lng && (t.detalles?.puntos?.length ?? 0) > 0;
-      det.puntos = mismas ? t.detalles!.puntos : await buscarPuntosDeInteres(det.lat, det.lng);
+      // Se consultan siempre de nuevo: si OpenStreetMap no responde, se conservan los anteriores.
+      const nuevos = await buscarPuntosDeInteres(det.lat, det.lng);
+      const mismas = t.detalles?.lat === det.lat && t.detalles?.lng === det.lng;
+      det.puntos = nuevos.length ? nuevos : mismas ? t.detalles?.puntos : [];
     }
 
     const r = calcularTasacion(t.datos, zona, det, coeficientesDesdeFilas(coefFilas));

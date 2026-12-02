@@ -127,13 +127,19 @@ export async function generarPdfTasacion(t: Tasacion): Promise<Buffer> {
 
   const puntos = t.detalles?.puntos ?? [];
   if (puntos.length) {
-    seccion("Ubicación y entorno");
-    tabla(
-      ["Punto de interés", "Tipo", "Distancia"],
-      puntos.map((p) => [p.nombre, p.categoria, formatoDistancia(p.distancia)]),
-      [255, 150, 90],
-      [2]
-    );
+    seccion("Ubicación, accesos y puntos de interés");
+    const grupos = [...new Set(puntos.map((p) => p.grupo ?? "Otros"))];
+    for (const g of grupos) {
+      espacio(50);
+      doc.fontSize(10).fillColor(VERDE).font("Helvetica-Bold").text(g, 50, doc.y);
+      doc.moveDown(0.2);
+      tabla(
+        ["Detalle", "Tipo", "Distancia"],
+        puntos.filter((p) => (p.grupo ?? "Otros") === g).map((p) => [p.nombre, p.categoria, formatoDistancia(p.distancia)]),
+        [255, 150, 90],
+        [2]
+      );
+    }
     parrafo("Fuente: OpenStreetMap. Distancias aproximadas en línea recta desde las coordenadas del inmueble.", 8.5);
   }
 
