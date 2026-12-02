@@ -7,11 +7,18 @@ import { getPerfilActual, requireRole, AdminActionError } from "@/lib/admin/auth
 import { registrarActividad } from "@/lib/admin/activity";
 import { PARTIDOS } from "@/lib/zonas";
 import { normalizarTelefono } from "@/lib/leads";
+import { buscarPuntosDeInteres } from "@/lib/puntos-interes";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
+  GRUPOS_COEF,
+  calcularTasacion,
+  detallesSchema,
+  informeEfectivo,
   mapTasacion,
   valoresDesdeFilas,
+  type Coeficientes,
+  type DetallesTasacion,
   type Comparable,
   type EstadoTasacion,
   type InformeTasacion,
@@ -39,21 +46,23 @@ export type DocDeTasacion = { id: string; numero: string; estado: string };
 export type DatosPanelTasador = {
   tasaciones: (Tasacion & { doc: DocDeTasacion | null })[];
   valores: Record<string, ValoresZona>;
+  coeficientes: Coeficientes;
   faltaTabla: boolean;
 };
 
 /** Pedidos del tasador (más nuevos primero) y valores por zona. faltaTabla = no se corrió sql-tasador.sql. */
 export async function getDatosTasador(): Promise<DatosPanelTasador> {
-  const vacio: DatosPanelTasador = { tasaciones: [], valores: valoresDesdeFilas(null), faltaTabla: false };
+  const vacio: DatosPanelTasador = { tasaciones: [], valores: valoresDesdeFilas(null), coeficientes: {}, faltaTabla: false };
   const admin = await getSupabaseAdminClient();
   if (!admin) return vacio;
   // Este archivo es "use server": cualquiera podría invocarlo, así que se valida el rol.
   const perfil = await getPerfilActual();
   if (!perfil || !["administrador", "supervisor"].includes(perfil.rol)) return vacio;
 
-  const [tas, val] = await Promise.all([
+  const [tas, val, coef] = await Promise.all([
     admin.from("tasaciones").select("*").order("creado_en", { ascending: false }).limit(500),
     admin.from("tasador_valores").select("*"),
+    admin.from("tasador_coeficientes").select("clave, valor"),
   ]);
   if (tas.error) return { ...vacio, faltaTabla: true };
 
@@ -67,8 +76,123 @@ export async function getDatosTasador(): Promise<DatosPanelTasador> {
   return {
     tasaciones: (tas.data ?? []).map((r) => ({ ...mapTasacion(r), doc: r.doc_id ? (docs.get(r.doc_id as string) ?? null) : null })),
     valores: valoresDesdeFilas(val.data),
+    coeficientes: coeficientesDesdeFilas(coef.data),
     faltaTabla: false,
   };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function coeficientesDesdeFilas(filas: any[] | null | undefined): Coeficientes {
+  const c: Coeficientes = {};
+  for (const f of filas ?? []) {
+    const n = Number(f?.valor);
+    if (f?.clave && Number.isFinite(n)) c[String(f.clave)] = n;
+  }
+  return c;
+}
+
+/** Guarda los coeficientes de ajuste (criterio del martillero). */
+export async function guardarCoeficientesAction(valores: Record<string, number>): Promise<Resultado> {
+  try {
+    const perfil = await requireRole("administrador", "supervisor");
+    const filas: { clave: string; valor: number; actualizado_en: string; actualizado_por: string }[] = [];
+    for (const g of GRUPOS_COEF) {
+      for (const o of g.opciones) {
+        const clave = `${g.key}.${o.value}`;
+        if (!(clave in valores)) continue;
+        const n = Number(valores[clave]);
+        const valido = g.tipo === "factor" ? n > 0 && n <= 3 : n >= 0 && n <= 1_000_000;
+        if (!Number.isFinite(n) || !valido) throw new AdminActionError(`Revisá el valor de "${g.titulo}: ${o.label}".`);
+        filas.push({ clave, valor: n, actualizado_en: new Date().toISOString(), actualizado_por: perfil.email });
+      }
+    }
+    if (!filas.length) return { ok: true };
+    const admin = (await getSupabaseAdminClient())!;
+    const { error } = await admin.from("tasador_coeficientes").upsert(filas, { onConflict: "clave" });
+    if (error) throw error;
+    await registrarActividad(perfil, "actualizar", "tasador_coeficientes", null, { cantidad: filas.length });
+    refrescar();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Guarda la ficha de detalles y genera la tasación final: recalcula el valor con los detalles,
+ * busca los puntos de interés reales si hay coordenadas y deja los valores en el informe (borrador).
+ * Los comparables y las observaciones del informe se conservan.
+ */
+export async function generarTasacionFinalAction(
+  id: string,
+  detalles: DetallesTasacion
+): Promise<Resultado<{ minimo: number; central: number; maximo: number; publicacion: number; puntos: number }>> {
+  try {
+    const perfil = await requireRole("administrador", "supervisor");
+    const parsed = detallesSchema.safeParse(detalles);
+    if (!parsed.success) throw new AdminActionError("Revisá los datos de la ficha: hay un valor fuera de rango.");
+    const det: DetallesTasacion = parsed.data;
+    const admin = (await getSupabaseAdminClient())!;
+    const [{ data: fila, error: errLeer }, { data: val }, { data: coefFilas }] = await Promise.all([
+      admin.from("tasaciones").select("*").eq("id", id).maybeSingle(),
+      admin.from("tasador_valores").select("*"),
+      admin.from("tasador_coeficientes").select("clave, valor"),
+    ]);
+    if (errLeer) throw errLeer;
+    if (!fila) throw new AdminActionError("No se encontró la tasación.");
+    const t = mapTasacion(fila);
+    const zona = valoresDesdeFilas(val)[t.partido];
+    if (!zona) throw new AdminActionError("No hay valores de referencia para ese partido.");
+
+    if (det.lat != null && det.lng != null) {
+      const mismas = t.detalles?.lat === det.lat && t.detalles?.lng === det.lng && (t.detalles?.puntos?.length ?? 0) > 0;
+      det.puntos = mismas ? t.detalles!.puntos : await buscarPuntosDeInteres(det.lat, det.lng);
+    }
+
+    const r = calcularTasacion(t.datos, zona, det, coeficientesDesdeFilas(coefFilas));
+    det.desgloseFinal = r.desglose;
+    det.generadoEn = new Date().toISOString();
+    const previo = informeEfectivo(t);
+    const informe: InformeTasacion = {
+      minimo: r.minimo,
+      central: r.central,
+      maximo: r.maximo,
+      publicacion: r.publicacion,
+      comparables: previo.comparables,
+      observaciones: previo.observaciones,
+    };
+    const { error } = await admin.from("tasaciones").update({ detalles: det, informe }).eq("id", id);
+    if (error) throw error;
+    await registrarActividad(perfil, "generar", "tasacion_final", id, { central: r.central, puntos: det.puntos?.length ?? 0 });
+    refrescar();
+    return { ok: true, minimo: r.minimo, central: r.central, maximo: r.maximo, publicacion: r.publicacion, puntos: det.puntos?.length ?? 0 };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Guarda la ficha de detalles sin recalcular. */
+export async function guardarDetallesAction(id: string, detalles: DetallesTasacion): Promise<Resultado> {
+  try {
+    const perfil = await requireRole("administrador", "supervisor");
+    const parsed = detallesSchema.safeParse(detalles);
+    if (!parsed.success) throw new AdminActionError("Revisá los datos de la ficha: hay un valor fuera de rango.");
+    const admin = (await getSupabaseAdminClient())!;
+    const { data: fila } = await admin.from("tasaciones").select("detalles").eq("id", id).maybeSingle();
+    const previo = (fila?.detalles ?? {}) as DetallesTasacion;
+    const det: DetallesTasacion = { ...parsed.data };
+    // Se conservan los puntos y el desglose si no cambiaron las coordenadas.
+    if (previo.lat === det.lat && previo.lng === det.lng) det.puntos = previo.puntos;
+    det.desgloseFinal = previo.desgloseFinal;
+    det.generadoEn = previo.generadoEn;
+    const { error } = await admin.from("tasaciones").update({ detalles: det }).eq("id", id);
+    if (error) throw error;
+    await registrarActividad(perfil, "actualizar", "tasacion_detalles", id);
+    refrescar();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
 }
 
 /** Guarda los valores de referencia de un partido (USD/m² y USD/ha). */

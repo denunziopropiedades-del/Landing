@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { INSTITUCION, fechaAr } from "@/lib/docs-clientes/compartido";
 import { EncabezadoInstitucional, PieInstitucional } from "@/components/docs-clientes/Institucional";
+import { formatoDistancia } from "@/lib/puntos-interes";
 import { caracteristicas, descripcionInmueble, informeEfectivo, mapTasacion, promedioComparables, unitarioComparable, usd } from "@/lib/tasador";
 
 export const metadata: Metadata = {
@@ -57,6 +58,23 @@ export default async function InformeTasacionPage({ params }: { params: Promise<
             ))}
           </dl>
         </section>
+
+        {(t.detalles?.puntos?.length ?? 0) > 0 && (
+          <section className="rounded-2xl bg-white p-5 shadow-sm">
+            <p className="text-sm font-bold text-slate-900">Ubicación y entorno</p>
+            <dl className="mt-2 divide-y divide-slate-100 text-sm">
+              {t.detalles!.puntos!.map((p, i) => (
+                <div key={i} className="flex justify-between gap-4 py-2">
+                  <dt className="text-slate-500">
+                    {p.categoria}: <span className="text-slate-900">{p.nombre}</span>
+                  </dt>
+                  <dd className="shrink-0 text-right font-medium text-slate-900">{formatoDistancia(p.distancia)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2 text-xs text-slate-500">Fuente: OpenStreetMap. Distancias aproximadas en línea recta.</p>
+          </section>
+        )}
 
         <section className="rounded-2xl bg-[#0f1b2d] p-5 text-center text-white shadow-sm">
           <p className="text-xs uppercase tracking-wide text-white/60">Valor de mercado estimado</p>

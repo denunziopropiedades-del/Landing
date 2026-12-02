@@ -51,3 +51,16 @@ alter table tasaciones enable row level security;
 alter table doc_emitidos drop constraint if exists doc_emitidos_tipo_check;
 alter table doc_emitidos add constraint doc_emitidos_tipo_check
   check (tipo in ('reserva', 'libre_deuda', 'autorizacion_venta'));
+
+-- Ficha de detalles que carga la inmobiliaria para la tasación final (ambientes, calidades,
+-- cochera, pileta, servicios, construcción, coordenadas y puntos de interés).
+alter table public.tasaciones add column if not exists detalles jsonb;
+
+-- Coeficientes de ajuste de la tasación final, editables por el martillero (clave "fachada.elegante").
+create table if not exists public.tasador_coeficientes (
+  clave text primary key,
+  valor numeric not null,
+  actualizado_en timestamptz not null default now(),
+  actualizado_por text
+);
+alter table public.tasador_coeficientes enable row level security;

@@ -4,6 +4,8 @@ import { getPerfilActual } from "@/lib/admin/auth";
 import { getDatosTasador } from "@/lib/admin/tasador-actions";
 
 export const dynamic = "force-dynamic";
+// La tasación final consulta los puntos de interés en OpenStreetMap.
+export const maxDuration = 60;
 
 export default async function AdminTasadorPage() {
   const actual = await getPerfilActual();
