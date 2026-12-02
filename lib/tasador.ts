@@ -589,7 +589,8 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     minimo: redondear(total * (1 - margenPct / 100)),
     central,
     maximo: redondear(total * (1 + margenPct / 100)),
-    publicacion: redondear(total * 1.07),
+    // Precio de venta y publicación: siempre el valor más alto del rango (criterio de la inmobiliaria).
+    publicacion: redondear(total * (1 + margenPct / 100)),
     superficie,
     unidad,
     unitario: superficie > 0 ? Math.round(central / superficie) : 0,

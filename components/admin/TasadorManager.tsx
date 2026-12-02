@@ -347,8 +347,11 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
             [
               ["Mínimo", minimo, setMinimo],
               ["Central", central, setCentral],
-              ["Máximo", maximo, setMaximo],
-              ["Publicación", publicacion, setPublicacion],
+              ["Máximo", maximo, (v: string) => {
+                // El precio de venta y publicación sigue al máximo mientras no lo cambies a mano.
+                if (publicacion === maximo) setPublicacion(v);
+                setMaximo(v);
+              }],
             ] as const
           ).map(([label, valor, set]) => (
             <label key={label} className="text-xs font-semibold text-brand-black/70">
@@ -356,7 +359,21 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
               <input value={valor} onChange={(e) => set(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={`${input} mt-1`} />
             </label>
           ))}
+          <label className="rounded-lg border-2 border-emerald-500 bg-emerald-50 p-2 text-xs font-bold text-emerald-800">
+            Precio de venta y publicación (USD) · va al contrato
+            <input
+              value={publicacion}
+              onChange={(e) => setPublicacion(e.target.value.replace(/[^\d]/g, ""))}
+              inputMode="numeric"
+              className={`${input} mt-1 border-emerald-500 font-bold text-emerald-800`}
+            />
+          </label>
         </div>
+        {publicacion !== maximo && (
+          <button type="button" onClick={() => setPublicacion(maximo)} className="mt-2 text-xs font-semibold text-emerald-700 underline">
+            Usar el valor máximo ({usd(aNumero(maximo))}) como precio de venta
+          </button>
+        )}
 
         <p className="mt-4 text-xs font-semibold text-brand-black/70">Comparables (avisos de la zona)</p>
         <div className="mt-2 space-y-3">
@@ -572,8 +589,13 @@ function AutorizacionForm({ t, precioSugerido, valorTasacion }: { t: Fila; preci
               <textarea value={f.inmueble} onChange={(e) => set("inmueble", e.target.value)} rows={2} maxLength={400} className={`${input} mt-1`} />
             </label>
             <label className={campo}>
-              Precio de venta (USD) *
-              <input value={f.precio} onChange={(e) => set("precio", e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={`${input} mt-1`} />
+              <span className="text-emerald-700">Precio de venta (USD) * · sale en el contrato</span>
+              <input
+                value={f.precio}
+                onChange={(e) => set("precio", e.target.value.replace(/[^\d]/g, ""))}
+                inputMode="numeric"
+                className={`${input} mt-1 border-2 border-emerald-500 bg-emerald-50 font-bold text-emerald-800`}
+              />
             </label>
             <label className={campo}>
               Plazo (días)
