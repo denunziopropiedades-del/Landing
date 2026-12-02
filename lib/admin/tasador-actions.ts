@@ -160,11 +160,20 @@ export async function generarTasacionFinalAction(
         for (let intento = 0; intento < 2; intento++) {
           // Se reintenta solo si queda tiempo (la función tiene 60 s en total).
           if (intento > 0 && Date.now() - inicio > 20_000) break;
-          const nuevos = await buscarPuntosDeInteres(lat, lng, lineas);
+          let nuevos = await buscarPuntosDeInteres(lat, lng, lineas);
           if (!nuevos.length) continue;
           const { data: actual } = await admin.from("tasaciones").select("detalles").eq("id", id).maybeSingle();
           const d = (actual?.detalles ?? {}) as DetallesTasacion;
           if (d.lat !== lat || d.lng !== lng) return; // cambiaron las coordenadas mientras tanto
+          // Si los mapas no respondieron (solo vinieron los datos oficiales), se conservan los puntos anteriores.
+          const soloOficiales = nuevos.every((p) => (p.fuente ?? "") === "Ministerio de Transporte");
+          if (soloOficiales) {
+            nuevos = [...nuevos, ...(d.puntos ?? []).filter((p) => !(p.fuente ?? "").includes("Ministerio de Transporte"))];
+            if (intento === 0 && Date.now() - inicio < 20_000) {
+              await admin.from("tasaciones").update({ detalles: { ...d, puntos: nuevos } }).eq("id", id);
+              continue; // se guarda lo oficial y se reintenta con los mapas
+            }
+          }
           await admin.from("tasaciones").update({ detalles: { ...d, puntos: nuevos } }).eq("id", id);
           try {
             refrescar();
