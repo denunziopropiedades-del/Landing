@@ -155,8 +155,11 @@ export async function generarTasacionFinalAction(
       const { lat, lng } = det as { lat: number; lng: number };
       after(async () => {
         // Se buscan en paralelo con los mapas (la primera vez importa los recorridos oficiales).
-        const lineas = lineasCercanas(admin, lat, lng, 1000);
+        const lineas = lineasCercanas(admin, lat, lng, 1500);
+        const inicio = Date.now();
         for (let intento = 0; intento < 2; intento++) {
+          // Se reintenta solo si queda tiempo (la función tiene 60 s en total).
+          if (intento > 0 && Date.now() - inicio > 20_000) break;
           const nuevos = await buscarPuntosDeInteres(lat, lng, lineas);
           if (!nuevos.length) continue;
           const { data: actual } = await admin.from("tasaciones").select("detalles").eq("id", id).maybeSingle();

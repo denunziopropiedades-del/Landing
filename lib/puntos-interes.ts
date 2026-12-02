@@ -123,25 +123,27 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
   const aqui = `${lat},${lng}`;
   // Radios acotados por rubro para que la consulta sea liviana y responda rápido.
   const pois = FILTROS_OSM.map((f) => `nwr${f.filtro}(around:${f.radio ?? RADIO_M},${aqui});`).join("");
-  const query =
+  // Dos consultas en paralelo (más livianas): lugares, trenes y rutas; y aparte colectivos, avenidas y peatonales.
+  const principal =
     `[out:json][timeout:25];` +
     `(${pois})->.p;.p out center tags;` +
-    `rel["route"="bus"](around:${RADIO_COLECTIVO_M},${aqui})->.b;.b out tags;` +
     `rel["route"="train"](around:${RADIO_TREN_M},${aqui})->.t;.t out tags;` +
-    `way["highway"~"^(motorway|trunk|primary)$"](around:${RADIO_RUTAS_M},${aqui})->.r;.r out tags geom;` +
+    `way["highway"~"^(motorway|trunk|primary)$"](around:${RADIO_RUTAS_M},${aqui})->.r;.r out tags geom;`;
+  const calles =
+    `[out:json][timeout:25];` +
+    `rel["route"="bus"](around:${RADIO_COLECTIVO_M},${aqui})->.b;.b out tags;` +
     `way["highway"~"^(secondary|tertiary)$"]["name"~"^(Av|Avda|Avenida|Bv|Boulevard|Bulevar|Diagonal)",i](around:2000,${aqui})->.a;.a out tags geom;` +
     `way["highway"="pedestrian"]["name"](around:3000,${aqui})->.pe;.pe out tags center;`;
   // El servidor principal de Overpass suele estar saturado: se consulta en paralelo a varios
   // servidores públicos y se usa la primera respuesta válida.
-  let elementos: Elemento[];
-  try {
-    elementos = await Promise.any(
+  const consultar = (query: string) =>
+    Promise.any(
       SERVIDORES_OVERPASS.map(async (url) => {
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
           body: `data=${encodeURIComponent(query)}`,
-          signal: AbortSignal.timeout(28_000),
+          signal: AbortSignal.timeout(30_000),
         });
         if (!res.ok) throw new Error(`${url} ${res.status}`);
         const json = (await res.json()) as { elements?: Elemento[]; remark?: string };
@@ -149,10 +151,12 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
         return json.elements;
       })
     );
-  } catch (err) {
-    console.error("Puntos de interés: ningún servidor de OpenStreetMap respondió", err instanceof AggregateError ? err.errors.map(String) : err);
+  const [r1, r2] = await Promise.allSettled([consultar(principal), consultar(calles)]);
+  if (r1.status === "rejected" && r2.status === "rejected") {
+    console.error("Puntos de interés: ningún servidor de OpenStreetMap respondió", r1.reason instanceof AggregateError ? r1.reason.errors.map(String) : r1.reason);
     return null;
   }
+  const elementos: Elemento[] = [...(r1.status === "fulfilled" ? r1.value : []), ...(r2.status === "fulfilled" ? r2.value : [])];
 
   // Las líneas vienen cargadas por sentido (ida y vuelta) y por servicio: se unen por sus cabeceras.
   const trenes = new Map<string, string>();
@@ -332,7 +336,7 @@ function mismoLugar(a: Candidato, b: Candidato): boolean {
 }
 
 /** Línea oficial que pasa cerca (de lib/transporte, Ministerio de Transporte). */
-export type LineaOficial = { linea: string; jurisdiccion: string; distancia: number };
+export type LineaOficial = { linea: string; jurisdiccion: string; descripcion?: string | null; distancia: number };
 
 export async function buscarPuntosDeInteres(
   lat: number,
@@ -377,7 +381,18 @@ export async function buscarPuntosDeInteres(
     recorridosOsm.set(k, [...(recorridosOsm.get(k) ?? []), ...c.recorridos]);
   }
   const lineasVistas = new Set<string>();
-  for (const l of await Promise.resolve(lineasOficiales).catch(() => [] as LineaOficial[])) {
+  const oficiales = await Promise.resolve(lineasOficiales).catch(() => [] as LineaOficial[]);
+  // Ramales de tren oficiales (ADIF / Ministerio de Transporte) con su recorrido.
+  for (const t of oficiales.filter((x) => x.jurisdiccion === "Tren")) {
+    salida.push({
+      nombre: `Línea ${t.linea}${t.descripcion ? `: ${t.descripcion.replace(/\s*-\s*/g, " – ")}` : ""}`,
+      categoria: "Ramal de tren",
+      grupo: "Transporte",
+      distancia: t.distancia,
+      fuente: "Ministerio de Transporte",
+    });
+  }
+  for (const l of oficiales.filter((x) => x.jurisdiccion !== "Tren")) {
     const k = numero(l.linea);
     if (lineasVistas.has(k)) continue;
     lineasVistas.add(k);

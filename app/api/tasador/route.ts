@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         try {
           const u = await geocodificar(direccion, datos.localidad ?? null, nombrePartido(datos.partido));
           if (!u) return;
-          const puntos = await buscarPuntosDeInteres(u.lat, u.lng, lineasCercanas(supabase, u.lat, u.lng, 1000));
+          const puntos = await buscarPuntosDeInteres(u.lat, u.lng, lineasCercanas(supabase, u.lat, u.lng, 1500));
           await supabase
             .from("tasaciones")
             .update({ detalles: { lat: u.lat, lng: u.lng, puntos, ubicacionAuto: { fuente: u.fuente, texto: u.texto } } })

@@ -29,28 +29,32 @@ export async function importarRecorridos(admin: SupabaseClient): Promise<number>
     result?: { resources?: { url: string; format?: string }[] };
   };
   const urls = (paquete.result?.resources ?? [])
-    .filter((r) => /geojson/i.test(r.format ?? "") && /lineasbusrmbajurisdiccion/i.test(r.url))
+    .filter((r) => /geojson/i.test(r.format ?? "") && /lineasbusrmbajurisdiccion|ambalineas/i.test(r.url))
     .map((r) => r.url);
   if (!urls.length) throw new Error("No se encontraron los recorridos en datos.transporte.gob.ar");
 
-  const lineas = new Map<string, { linea: string; jurisdiccion: string; puntos: Set<string> }>();
+  const lineas = new Map<string, { linea: string; jurisdiccion: string; descripcion: string | null; puntos: Set<string> }>();
   for (const url of urls) {
     const json = (await (await fetch(url, { signal: AbortSignal.timeout(60_000) })).json()) as { features?: Feature[] };
     for (const f of json.features ?? []) {
       const g = f.geometry;
       if (!g) continue;
       const tramos = (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []) as number[][][];
-      const linea = String(f.properties?.LINEA ?? "").trim();
+      // Colectivos: LINEA y JURISDICCI. Trenes (ambalineas): Linea y Descrip ("Temperley - Alejandro Korn").
+      const esTren = f.properties?.Linea != null && f.properties?.LINEA == null;
+      const linea = String(f.properties?.LINEA ?? f.properties?.Linea ?? "").trim();
       if (!linea) continue;
-      const jurisdiccion = String(f.properties?.JURISDICCI ?? "").trim();
-      const clave = `${linea}|${jurisdiccion.toLowerCase()}`;
+      const jurisdiccion = esTren ? "Tren" : String(f.properties?.JURISDICCI ?? "").trim();
+      const descripcion = esTren ? String(f.properties?.Descrip ?? "").trim() || null : null;
+      const clave = `${linea}|${jurisdiccion.toLowerCase()}|${descripcion ?? ""}`;
       let ultimo: number[] | null = null;
       for (const tramo of tramos) {
         for (const [x, y] of tramo) {
           if (y < ZONA.minLat || y > ZONA.maxLat || x < ZONA.minLng || x > ZONA.maxLng) continue;
           if (ultimo && Math.abs(ultimo[0] - x) + Math.abs(ultimo[1] - y) < 0.0012) continue;
           ultimo = [x, y];
-          if (!lineas.has(clave)) lineas.set(clave, { linea, jurisdiccion: jurisdiccion.charAt(0).toUpperCase() + jurisdiccion.slice(1).toLowerCase(), puntos: new Set() });
+          if (!lineas.has(clave))
+            lineas.set(clave, { linea, jurisdiccion: jurisdiccion.charAt(0).toUpperCase() + jurisdiccion.slice(1).toLowerCase(), descripcion, puntos: new Set() });
           lineas.get(clave)!.puntos.add(`${x.toFixed(4)},${y.toFixed(4)}`);
         }
       }
@@ -64,6 +68,7 @@ export async function importarRecorridos(admin: SupabaseClient): Promise<number>
     return {
       linea: l.linea,
       jurisdiccion: l.jurisdiccion,
+      descripcion: l.descripcion,
       min_lat: Math.min(...lats),
       max_lat: Math.max(...lats),
       min_lng: Math.min(...lngs),
@@ -79,15 +84,18 @@ export async function importarRecorridos(admin: SupabaseClient): Promise<number>
   return filas.length;
 }
 
-export type LineaCercana = { linea: string; jurisdiccion: string; distancia: number };
+export type LineaCercana = { linea: string; jurisdiccion: string; descripcion?: string | null; distancia: number };
 
-/** Líneas de colectivo cuyo recorrido oficial pasa a menos de `radio` metros (la más cercana primero). */
-export async function lineasCercanas(admin: SupabaseClient, lat: number, lng: number, radio = 1000): Promise<LineaCercana[]> {
-  const margen = 0.015;
+/**
+ * Líneas de colectivo (a menos de `radio` metros) y ramales de tren (a menos de `radioTren`) cuyo
+ * recorrido oficial pasa cerca. La más cercana primero.
+ */
+export async function lineasCercanas(admin: SupabaseClient, lat: number, lng: number, radio = 1000, radioTren = 4000): Promise<LineaCercana[]> {
+  const margen = 0.04;
   const consultar = () =>
     admin
       .from("transporte_recorridos")
-      .select("linea, jurisdiccion, puntos")
+      .select("linea, jurisdiccion, descripcion, puntos")
       .lte("min_lat", lat + margen)
       .gte("max_lat", lat - margen)
       .lte("min_lng", lng + margen)
@@ -108,10 +116,13 @@ export async function lineasCercanas(admin: SupabaseClient, lat: number, lng: nu
     for (const r of data ?? []) {
       let min = Infinity;
       for (const [x, y] of (r.puntos as number[][]) ?? []) min = Math.min(min, distanciaM(lat, lng, y, x));
-      if (min > radio) continue;
+      const tren = r.jurisdiccion === "Tren";
+      if (min > (tren ? radioTren : radio)) continue;
       const linea = String(r.linea);
-      const previo = salida.get(linea);
-      if (!previo || min < previo.distancia) salida.set(linea, { linea, jurisdiccion: String(r.jurisdiccion), distancia: Math.round(min) });
+      const clave = tren ? `tren|${linea}|${r.descripcion ?? ""}` : linea;
+      const previo = salida.get(clave);
+      if (!previo || min < previo.distancia)
+        salida.set(clave, { linea, jurisdiccion: String(r.jurisdiccion), descripcion: (r.descripcion as string | null) ?? null, distancia: Math.round(min) });
     }
     return [...salida.values()].sort((a, b) => a.distancia - b.distancia);
   } catch (err) {
