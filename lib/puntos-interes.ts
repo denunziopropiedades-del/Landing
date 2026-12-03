@@ -19,7 +19,7 @@ const SERVIDORES_OVERPASS = [
 ];
 
 /** Orden de los grupos en el informe. */
-export const GRUPOS_PUNTOS = ["Transporte", "Accesos y calles principales", "Educación", "Salud", "Plazas, parques y recreación", "Comercios", "Seguridad", "Bancos"] as const;
+export const GRUPOS_PUNTOS = ["Transporte", "Accesos y calles principales", "Educación", "Salud", "Plazas, parques y recreación", "Turismo", "Comercios", "Seguridad", "Bancos"] as const;
 
 type Rubro = { categoria: string; grupo: string; max: number };
 const R = {
@@ -38,10 +38,14 @@ const R = {
   super: { categoria: "Supermercado", grupo: "Comercios", max: 2 },
   policia: { categoria: "Comisaría", grupo: "Seguridad", max: 1 },
   banco: { categoria: "Banco", grupo: "Bancos", max: 1 },
+  turismo: { categoria: "Atractivo turístico", grupo: "Turismo", max: 3 },
+  museo: { categoria: "Museo", grupo: "Turismo", max: 2 },
+  historico: { categoria: "Sitio histórico", grupo: "Turismo", max: 2 },
 } satisfies Record<string, Rubro>;
 type ClaveRubro = keyof typeof R;
 
 const RADIO_M = 4000;
+const RADIO_TURISMO_M = 10000;
 const RADIO_COLECTIVO_M = 1500;
 const RADIO_TREN_M = 4000;
 const RADIO_RUTAS_M = 3000;
@@ -69,7 +73,7 @@ type Elemento = {
   tags?: Record<string, string>;
 };
 
-const FILTROS_OSM: { filtro: string; radio?: number; rubro: (t: Record<string, string>) => ClaveRubro | null }[] = [
+const FILTROS_OSM: { filtro: string; radio?: number; aparte?: boolean; rubro: (t: Record<string, string>) => ClaveRubro | null }[] = [
   { filtro: '["railway"="station"]', rubro: (t) => (t.railway === "station" ? "estacion" : null) },
   { filtro: '["amenity"="bus_station"]', rubro: (t) => (t.amenity === "bus_station" ? "terminal" : null) },
   { filtro: '["highway"="bus_stop"]', radio: 1500, rubro: (t) => (t.highway === "bus_stop" ? "parada" : null) },
@@ -86,6 +90,10 @@ const FILTROS_OSM: { filtro: string; radio?: number; rubro: (t: Record<string, s
   { filtro: '["shop"="supermarket"]', rubro: (t) => (t.shop === "supermarket" ? "super" : null) },
   { filtro: '["amenity"="police"]', rubro: (t) => (t.amenity === "police" ? "policia" : null) },
   { filtro: '["amenity"="bank"]', rubro: (t) => (t.amenity === "bank" ? "banco" : null) },
+  // Turismo: hasta 10 km.
+  { filtro: '["tourism"="museum"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (t.tourism === "museum" ? "museo" : null) },
+  { filtro: '["tourism"~"^(attraction|viewpoint|zoo|theme_park|aquarium)$"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (/^(attraction|viewpoint|zoo|theme_park|aquarium)$/.test(t.tourism ?? "") ? "turismo" : null) },
+  { filtro: '["historic"~"^(monument|castle|ruins|archaeological_site|building|manor|church|fort)$"]["name"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (t.historic ? "historico" : null) },
 ];
 
 export type LineaColectivoOsm = { ref: string; recorridos: string[] };
@@ -122,7 +130,9 @@ function unirSentidos(recorridos: string[]): string[] {
 async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null> {
   const aqui = `${lat},${lng}`;
   // Radios acotados por rubro para que la consulta sea liviana y responda rápido.
-  const pois = FILTROS_OSM.map((f) => `nwr${f.filtro}(around:${f.radio ?? RADIO_M},${aqui});`).join("");
+  const pois = FILTROS_OSM.filter((f) => !f.aparte).map((f) => `nwr${f.filtro}(around:${f.radio ?? RADIO_M},${aqui});`).join("");
+  // Turismo (radio amplio) va en la segunda consulta para no cargar la principal.
+  const turismo = FILTROS_OSM.filter((f) => f.aparte).map((f) => `nwr${f.filtro}(around:${f.radio ?? RADIO_M},${aqui});`).join("");
   // Dos consultas en paralelo (más livianas): lugares, trenes y rutas; y aparte colectivos, avenidas y peatonales.
   const principal =
     `[out:json][timeout:25];` +
@@ -133,7 +143,8 @@ async function buscarOsm(lat: number, lng: number): Promise<ResultadoOsm | null>
     `[out:json][timeout:25];` +
     `rel["route"="bus"](around:${RADIO_COLECTIVO_M},${aqui})->.b;.b out tags;` +
     `way["highway"~"^(secondary|tertiary)$"]["name"~"^(Av|Avda|Avenida|Bv|Boulevard|Bulevar|Diagonal)",i](around:2000,${aqui})->.a;.a out tags geom;` +
-    `way["highway"="pedestrian"]["name"](around:3000,${aqui})->.pe;.pe out tags center;`;
+    `way["highway"="pedestrian"]["name"](around:3000,${aqui})->.pe;.pe out tags center;` +
+    `(${turismo})->.tu;.tu out center tags;`;
   // El servidor principal de Overpass suele estar saturado: se consulta en paralelo a varios
   // servidores públicos y se usa la primera respuesta válida.
   const consultar = (query: string) =>
@@ -256,6 +267,11 @@ const TIPOS_GOOGLE: Record<string, ClaveRubro> = {
   grocery_store: "super",
   police: "policia",
   bank: "banco",
+  tourist_attraction: "turismo",
+  museum: "museo",
+  historical_landmark: "historico",
+  zoo: "turismo",
+  amusement_park: "turismo",
 };
 
 /** Una búsqueda por grupo, para traer los más cercanos de cada rubro. */
@@ -267,6 +283,7 @@ const BUSQUEDAS_GOOGLE: string[][] = [
   ["park", "plaza"],
   ["supermarket"],
   ["police", "bank"],
+  ["tourist_attraction", "museum", "historical_landmark", "zoo", "amusement_park"],
 ];
 
 async function buscarGoogle(lat: number, lng: number): Promise<Candidato[] | null> {
@@ -286,7 +303,7 @@ async function buscarGoogle(lat: number, lng: number): Promise<Candidato[] | nul
         rankPreference: "DISTANCE",
         languageCode: "es",
         regionCode: "AR",
-        locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: RADIO_M } },
+        locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: tipos.includes("tourist_attraction") ? RADIO_TURISMO_M : RADIO_M } },
       }),
       signal: AbortSignal.timeout(15_000),
     });
