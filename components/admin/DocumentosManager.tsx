@@ -24,7 +24,7 @@ const PROF_INICIAL: Profesional = {
   titulo: "Martillero Público",
   matricula: "",
   domicilio: "",
-  telefono: "11-6136-5523",
+  telefono: "11-2742-4512",
   email: "",
 };
 

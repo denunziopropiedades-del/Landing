@@ -133,7 +133,6 @@ export default function PreventaPage() {
           <div className="tels">
             <small>SOLICITÁ INFORMACIÓN Y REGISTRÁ TU INTERÉS</small>
             <a className="tel" href={`https://wa.me/5491127424512?text=${WA_TEXTO}`} target="_blank" rel="noopener noreferrer"><WaIcon />11-2742-4512</a>
-            <a className="tel" href={`https://wa.me/5491161365523?text=${WA_TEXTO}`} target="_blank" rel="noopener noreferrer"><WaIcon />11-6136-5523</a>
           </div>
         </div>
         <div className="aviso">TODAS LAS OPERACIONES SE REALIZAN POR INTERMEDIO DE INMOBILIARIA</div>

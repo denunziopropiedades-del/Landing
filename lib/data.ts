@@ -29,7 +29,7 @@ export const siteTextosSeed: SiteTextos = {
     "Inmobiliaria especializada en lotes con escritura garantizada en las zonas de mayor crecimiento del Gran Buenos Aires.",
   whatsappNumero: "5491127424512",
   whatsappMensajeDefault: "Hola, me interesa recibir información.",
-  telefonoOficina: "11-6136-5523",
+  telefonoOficina: "",
   email: "denunziopropiedades@gmail.com",
   instagram: "https://www.instagram.com/matulotes",
   facebook: "https://www.facebook.com/profile.php?id=61582453469204",

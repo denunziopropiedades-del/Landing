@@ -130,7 +130,7 @@ export async function generarReciboCuotaPdf(d: DatosReciboCuota): Promise<Buffer
   );
   doc.rect(0, H - 30, W, 30).fill(NAVY);
   doc.font("Helvetica").fontSize(8).fillColor("#cbd5e1").text("matulotes.app", M, H - 19, { lineBreak: false });
-  doc.text("WhatsApp 11-2742-4512 · 11-6136-5523", M, H - 19, { width: ancho, align: "right" });
+  doc.text("WhatsApp 11-2742-4512", M, H - 19, { width: ancho, align: "right" });
 
   doc.end();
   return fin;
