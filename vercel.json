@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/cron/asistente-seguimiento",
-      "schedule": "0 15 * * *"
+      "schedule": "0 12-23 * * *"
     },
     {
       "path": "/api/cron/resenas",
