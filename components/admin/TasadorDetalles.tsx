@@ -95,7 +95,7 @@ export function FichaDetalles({
       return null;
     }
     if (coordTexto.trim() && !c) {
-      setError("No entiendo las coordenadas. Pegalas como -34.929243, -58.368922 o el link de Google Maps.");
+      setError("Eso no son coordenadas. Si es una dirección (calle altura, localidad), tocá «Buscar por dirección»; si no, pegá el link de Google Maps.");
       return null;
     }
     const limpio: DetallesTasacion = { ...d, lat: c?.lat, lng: c?.lng };
@@ -130,7 +130,8 @@ export function FichaDetalles({
   const ubicarPorDireccion = () =>
     startTransition(async () => {
       setError(null);
-      const r = await ubicarPorDireccionAction(t.id);
+      const escrita = coordTexto.trim() && !parsearCoordenadas(coordTexto) && !esLinkCortoMaps(coordTexto) ? coordTexto : undefined;
+      const r = await ubicarPorDireccionAction(t.id, escrita);
       if (!r.ok) return setError(r.error);
       setCoordTexto(`${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`);
       setUbicacionTexto(`Encontrada en ${r.fuente}: ${r.texto}. Revisá que sea correcta.`);
@@ -249,7 +250,7 @@ export function FichaDetalles({
 
       <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Ubicación</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input value={coordTexto} onChange={(e) => cambiarCoordenadas(e.target.value)} placeholder={`-34.929243, -58.368922 · 34°54'41"S 58°21'30"W · link de Google Maps`} className={input} />
+        <input value={coordTexto} onChange={(e) => cambiarCoordenadas(e.target.value)} placeholder="Coordenadas, link de Google Maps o «calle altura, localidad»" className={input} />
         <button type="button" onClick={usarUbicacion} className={`${boton} shrink-0 border border-black/15 text-brand-black/80`}>
           <LocateFixed className="h-4 w-4" /> Usar mi ubicación
         </button>

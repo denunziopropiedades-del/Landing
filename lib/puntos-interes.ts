@@ -477,12 +477,31 @@ export async function geocodificar(direccion: string, localidad: string | null, 
       /* se prueba con OpenStreetMap */
     }
   }
+  // Georef (datos.gob.ar, INDEC): calle y altura oficiales, donde el municipio cargó las numeraciones.
+  const conAltura = /\d{2,5}/.test(dir.replace(/\b(entre|y|esq\.?|esquina)\b.*$/i, "")) || /\by\b/i.test(dir);
+  try {
+    const q = new URLSearchParams({ direccion: dir.replace(/\b(av|avda)\.?\s+/i, ""), departamento: partido, max: "1" });
+    if (localidad) q.set("localidad_censal", localidad);
+    let res = await fetch(`https://apis.datos.gob.ar/georef/api/direcciones?${q}`, { signal: AbortSignal.timeout(10_000) });
+    let json = (await res.json()) as { direcciones?: { nomenclatura: string; ubicacion: { lat: number | null; lon: number | null } }[] };
+    if (!json.direcciones?.length && localidad) {
+      q.delete("localidad_censal");
+      res = await fetch(`https://apis.datos.gob.ar/georef/api/direcciones?${q}`, { signal: AbortSignal.timeout(10_000) });
+      json = await res.json();
+    }
+    const r = json.direcciones?.[0];
+    if (r?.ubicacion?.lat != null && r.ubicacion.lon != null) return { lat: r.ubicacion.lat, lng: r.ubicacion.lon, fuente: "Georef (datos.gob.ar)", texto: r.nomenclatura };
+  } catch {
+    /* se prueba con OpenStreetMap */
+  }
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ar&q=${encodeURIComponent(consulta)}`;
     const res = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(10_000) });
     const json = (await res.json()) as { lat: string; lon: string; display_name: string; addresstype?: string; type?: string }[];
     const r = json[0];
-    if (r && ["house", "building", "road", "street", "residential"].includes(String(r.addresstype ?? r.type)) && enZona(r.display_name)) {
+    // Con altura solo sirve el punto exacto (casa o edificio): el centro de la calle puede estar a cientos de metros.
+    const tipos = conAltura ? ["house", "building"] : ["house", "building", "road", "street", "residential"];
+    if (r && tipos.includes(String(r.addresstype ?? r.type)) && enZona(r.display_name)) {
       return { lat: Number(r.lat), lng: Number(r.lon), fuente: "OpenStreetMap", texto: r.display_name };
     }
   } catch {

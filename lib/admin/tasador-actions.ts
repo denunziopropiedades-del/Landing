@@ -392,15 +392,20 @@ export async function eliminarTasacionAction(id: string): Promise<Resultado> {
 }
 
 /** Busca las coordenadas a partir de la dirección cargada (Google Maps y, si no, OpenStreetMap). */
-export async function ubicarPorDireccionAction(id: string): Promise<Resultado<{ lat: number; lng: number; fuente: string; texto: string }>> {
+export async function ubicarPorDireccionAction(id: string, texto?: string): Promise<Resultado<{ lat: number; lng: number; fuente: string; texto: string }>> {
   try {
     await requireRole("administrador", "supervisor");
     const admin = (await getSupabaseAdminClient())!;
     const { data: fila } = await admin.from("tasaciones").select("direccion, localidad, partido").eq("id", id).maybeSingle();
     if (!fila) throw new AdminActionError("No se encontró la tasación.");
-    if (!fila.direccion) throw new AdminActionError("El pedido no tiene dirección cargada.");
-    const u = await geocodificar(String(fila.direccion), (fila.localidad as string | null) ?? null, nombrePartido(String(fila.partido)));
-    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión (pasa con direcciones sin número o «entre calles»). Pegá en Ubicación las coordenadas o el link de Google Maps.");
+    // Si escribieron una dirección en el campo Ubicación ("Calle 1234, Localidad"), se usa esa.
+    const escrita = String(texto ?? "").trim();
+    const [calle, ...resto] = escrita.split(",").map((x) => x.trim()).filter(Boolean);
+    const direccion = calle || (fila.direccion as string | null);
+    const localidad = resto[0] || ((fila.localidad as string | null) ?? null);
+    if (!direccion) throw new AdminActionError("Escribí la dirección en Ubicación (calle y altura, localidad) o cargala en el pedido.");
+    const u = await geocodificar(String(direccion), localidad, nombrePartido(String(fila.partido)));
+    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión: en muchas zonas los registros públicos no tienen la numeración de las calles. Pegá en Ubicación el link de Google Maps del lugar o las coordenadas.");
     return { ok: true, ...u };
   } catch (err) {
     return fail(err);
