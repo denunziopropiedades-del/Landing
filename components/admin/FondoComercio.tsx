@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Calculator, CheckSquare, ClipboardCopy, Scale } from "lucide-react";
-import { formatMiles } from "@/lib/utils";
+const formatMiles = (v: number) => v.toLocaleString("es-AR", { maximumFractionDigits: 0 });
 
 const input = "w-full rounded-lg border border-black/10 px-3 py-2 text-sm focus:border-brand-green-600 focus:outline-none";
 const label = "mb-1 block text-xs font-medium text-brand-black/70";
