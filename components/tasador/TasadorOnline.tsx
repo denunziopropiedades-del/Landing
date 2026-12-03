@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Building2, Home, House, Loader2, MapPinned, MessageCircle, Wheat } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Home, Store, House, Loader2, MapPinned, MessageCircle, Wheat } from "lucide-react";
 import { ZONAS } from "@/lib/zonas";
 import {
   ACCESOS,
   ANTIGUEDADES,
   APTITUDES,
   ENTORNOS,
+  conEdificacion,
   ESCRITURAS,
   ESTADOS_CONSERVACION,
   EXTRAS,
@@ -25,6 +26,7 @@ const ICONOS: Record<TipoTasador, typeof Home> = {
   quinta: House,
   departamento: Building2,
   ph: Building2,
+  local: Store,
   campo: Wheat,
 };
 
@@ -121,12 +123,12 @@ export default function TasadorOnline() {
     localidad: localidad.trim() || undefined,
     direccion: direccion.trim() || undefined,
     supTerreno: aNumero(supTerreno),
-    supCubierta: grupo === "casa" || grupo === "depto" ? aNumero(supCubierta) : undefined,
-    supDescubierta: grupo === "casa" || grupo === "depto" ? aNumero(supDescubierta) : undefined,
+    supCubierta: conEdificacion(grupo) ? aNumero(supCubierta) : undefined,
+    supDescubierta: conEdificacion(grupo) ? aNumero(supDescubierta) : undefined,
     entorno: grupo === "lote" || grupo === "casa" ? (entorno as "consolidado") : undefined,
     escritura: escritura as "escritura",
-    estado: grupo === "casa" || grupo === "depto" ? (estado as "bueno") : undefined,
-    antiguedad: grupo === "casa" || grupo === "depto" ? (antiguedad as "hasta-10") : undefined,
+    estado: conEdificacion(grupo) ? (estado as "bueno") : undefined,
+    antiguedad: conEdificacion(grupo) ? (antiguedad as "hasta-10") : undefined,
     aptitud: grupo === "campo" ? (aptitud as "mixto") : undefined,
     acceso: grupo === "campo" ? (acceso as "tierra") : undefined,
     extras,
@@ -289,6 +291,11 @@ export default function TasadorOnline() {
 
           {grupo === "campo" ? (
             <Numero titulo="Superficie" valor={supTerreno} onChange={setSupTerreno} sufijo="ha" />
+          ) : grupo === "comercial" ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Numero titulo="Superficie del local" valor={supCubierta} onChange={setSupCubierta} sufijo="m²" />
+              <Numero titulo="Depósito, patio u otros" valor={supDescubierta} onChange={setSupDescubierta} sufijo="m²" />
+            </div>
           ) : grupo === "depto" ? (
             <div className="grid grid-cols-2 gap-3">
               <Numero titulo="Superficie cubierta" valor={supCubierta} onChange={setSupCubierta} sufijo="m²" />
@@ -305,7 +312,7 @@ export default function TasadorOnline() {
           )}
 
           {(grupo === "lote" || grupo === "casa") && <Opciones titulo="Ubicación" opciones={ENTORNOS} valor={entorno} onChange={setEntorno} />}
-          {(grupo === "casa" || grupo === "depto") && (
+          {conEdificacion(grupo) && (
             <>
               <Opciones titulo="Estado" opciones={ESTADOS_CONSERVACION} valor={estado} onChange={setEstado} />
               <Opciones titulo="Antigüedad" opciones={ANTIGUEDADES} valor={antiguedad} onChange={setAntiguedad} />

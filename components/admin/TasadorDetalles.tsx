@@ -19,6 +19,10 @@ import {
   TIPOS_COCINA,
   TIPOS_PILETA,
   grupoDe,
+  esLinkCortoMaps,
+  conEdificacion,
+  m2DeSuperficie,
+  USOS_SUPERFICIE,
   parsearCoordenadas,
   usd,
   valorCoef,
@@ -27,7 +31,7 @@ import {
   type Tasacion,
 } from "@/lib/tasador";
 import { formatoDistancia, fuentesDe } from "@/lib/puntos-interes";
-import { generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction, ubicarPorDireccionAction } from "@/lib/admin/tasador-actions";
+import { coordenadasDeLinkAction, generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction, ubicarPorDireccionAction } from "@/lib/admin/tasador-actions";
 
 const input = "w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-brand-black outline-none focus:border-brand-green-700";
 const boton = "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -84,18 +88,34 @@ export function FichaDetalles({
   const [d, setD] = useState<DetallesTasacion>({ ...previo, puntos: undefined, desgloseFinal: undefined, generadoEn: undefined });
   const [coordTexto, setCoordTexto] = useState(previo.lat != null && previo.lng != null ? `${previo.lat}, ${previo.lng}` : "");
   const g = grupoDe(t.tipo);
-  const conConstruccion = g === "casa" || g === "depto";
+  const conConstruccion = conEdificacion(g);
   const set = <K extends keyof DetallesTasacion>(k: K, v: DetallesTasacion[K]) => setD((p) => ({ ...p, [k]: v }));
 
   const fichaLimpia = (): DetallesTasacion | null => {
     const c = coordTexto.trim() ? parsearCoordenadas(coordTexto) : null;
+    if (coordTexto.trim() && !c && esLinkCortoMaps(coordTexto)) {
+      setError("Estoy leyendo el link de Google Maps, esperá un segundo y volvé a intentar.");
+      return null;
+    }
     if (coordTexto.trim() && !c) {
-      setError("No entiendo las coordenadas. Pegalas como -34.929243, -58.368922 o el link de Google Maps.");
+      setError("Eso no son coordenadas. Si es una dirección (calle altura, localidad), tocá «Buscar por dirección»; si no, pegá el link de Google Maps.");
       return null;
     }
     const limpio: DetallesTasacion = { ...d, lat: c?.lat, lng: c?.lng };
     for (const k of Object.keys(limpio) as (keyof DetallesTasacion)[]) if (limpio[k] === undefined || limpio[k] === "") delete limpio[k];
     return limpio;
+  };
+
+  const cambiarCoordenadas = (texto: string) => {
+    setCoordTexto(texto);
+    setError(null);
+    if (parsearCoordenadas(texto) || !esLinkCortoMaps(texto)) return;
+    startTransition(async () => {
+      const r = await coordenadasDeLinkAction(texto);
+      if (!r.ok) return setError(r.error);
+      setCoordTexto(`${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`);
+      setUbicacionTexto("Ubicación leída del link de Google Maps. Revisá que sea correcta.");
+    });
   };
 
   const usarUbicacion = () => {
@@ -113,7 +133,8 @@ export function FichaDetalles({
   const ubicarPorDireccion = () =>
     startTransition(async () => {
       setError(null);
-      const r = await ubicarPorDireccionAction(t.id);
+      const escrita = coordTexto.trim() && !parsearCoordenadas(coordTexto) && !esLinkCortoMaps(coordTexto) ? coordTexto : undefined;
+      const r = await ubicarPorDireccionAction(t.id, escrita);
       if (!r.ok) return setError(r.error);
       setCoordTexto(`${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`);
       setUbicacionTexto(`Encontrada en ${r.fuente}: ${r.texto}. Revisá que sea correcta.`);
@@ -161,6 +182,63 @@ export function FichaDetalles({
       <p className="mt-1 text-xs text-brand-black/60">
         Completá lo que verificaste. Lo que quede en &quot;Sin dato&quot; no se usa en el cálculo. Los ajustes salen de tus coeficientes (pestaña Coeficientes).
       </p>
+
+      {g === "comercial" && (
+        <>
+          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Medidas del local</p>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Numero label="Frente / ancho (m)" valor={d.localAncho} onChange={(v) => set("localAncho", v)} decimal />
+            <Numero label="Fondo / largo (m)" valor={d.localLargo} onChange={(v) => set("localLargo", v)} decimal />
+            <div className={campo}>
+              Superficie del local
+              <p className="mt-1 rounded-lg bg-black/5 px-3 py-2 text-sm font-bold text-brand-black">
+                {d.localAncho && d.localLargo ? `${(Math.round(d.localAncho * d.localLargo * 100) / 100).toLocaleString("es-AR")} m²` : `${Number(t.datos.supCubierta ?? 0).toLocaleString("es-AR")} m² (del pedido)`}
+              </p>
+            </div>
+          </div>
+
+        </>
+      )}
+
+      {conConstruccion && (
+        <>
+          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">
+            {g === "comercial" ? "Otras superficies (otro local, vivienda, depósito, patio…)" : "Otras construcciones (local comercial, depósito, otra vivienda…)"}
+          </p>
+          <div className="mt-2 space-y-2">
+            {(d.otrasSup ?? []).map((o, i) => {
+              const cambiar = (c: Partial<typeof o>) => set("otrasSup", (d.otrasSup ?? []).map((x, k) => (k === i ? { ...x, ...c } : x)));
+              return (
+                <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-black/10 p-2 sm:grid-cols-6">
+                  <label className={`${campo} col-span-2`}>
+                    Nombre
+                    <input value={o.nombre ?? ""} onChange={(e) => cambiar({ nombre: e.target.value })} maxLength={60} placeholder="Ej. Vivienda al fondo" className={`${input} mt-1`} />
+                  </label>
+                  <Selector label="Uso" valor={o.uso} opciones={USOS_SUPERFICIE} onChange={(v) => cambiar({ uso: v ?? "deposito" })} />
+                  <Numero label="Ancho (m)" valor={o.ancho} onChange={(v) => cambiar({ ancho: v, m2: undefined })} decimal />
+                  <Numero label="Largo (m)" valor={o.largo} onChange={(v) => cambiar({ largo: v, m2: undefined })} decimal />
+                  <div className="flex items-end gap-2">
+                    <Numero label="m²" valor={o.m2 ?? (m2DeSuperficie(o) || undefined)} onChange={(v) => cambiar({ m2: v })} decimal />
+                    <button type="button" onClick={() => set("otrasSup", (d.otrasSup ?? []).filter((_, k) => k !== i))} className="mb-1 rounded-lg px-2 py-2 text-xs font-bold text-red-700 hover:bg-red-50">
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => set("otrasSup", [...(d.otrasSup ?? []), { uso: "vivienda" }])}
+              className="rounded-full border border-black/15 px-4 py-2 text-xs font-bold text-brand-black hover:bg-black/5"
+            >
+              + Agregar superficie
+            </button>
+            <p className="text-xs text-brand-black/50">
+              Local u oficina al 100% del valor de local · vivienda al 100% del valor de casa · depósito al 50% del local · semicubierto al 35% y patio al 10% del valor de casa.
+            </p>
+          </div>
+        </>
+      )}
 
       {conConstruccion && (
         <>
@@ -232,7 +310,7 @@ export function FichaDetalles({
 
       <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Ubicación</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input value={coordTexto} onChange={(e) => setCoordTexto(e.target.value)} placeholder="-34.929243, -58.368922 o link de Google Maps" className={input} />
+        <input value={coordTexto} onChange={(e) => cambiarCoordenadas(e.target.value)} placeholder="Coordenadas, link de Google Maps o «calle altura, localidad»" className={input} />
         <button type="button" onClick={usarUbicacion} className={`${boton} shrink-0 border border-black/15 text-brand-black/80`}>
           <LocateFixed className="h-4 w-4" /> Usar mi ubicación
         </button>

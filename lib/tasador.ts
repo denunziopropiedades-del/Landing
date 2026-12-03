@@ -10,7 +10,9 @@ import { PARTIDOS, nombrePartido } from "@/lib/zonas";
 
 /* ───────── Opciones del formulario ───────── */
 
-export type GrupoTasador = "lote" | "casa" | "depto" | "campo";
+export type GrupoTasador = "lote" | "casa" | "depto" | "comercial" | "campo";
+/** Grupos con construcción (estado, antigüedad, calidad). */
+export const conEdificacion = (g: GrupoTasador) => g === "casa" || g === "depto" || g === "comercial";
 
 export const TIPOS_TASADOR = [
   { value: "lote", label: "Lote / terreno", grupo: "lote", ayuda: "Lotes en barrio abierto o cerrado" },
@@ -18,6 +20,7 @@ export const TIPOS_TASADOR = [
   { value: "quinta", label: "Quinta", grupo: "casa", ayuda: "Casaquinta con parque" },
   { value: "departamento", label: "Departamento", grupo: "depto", ayuda: "En edificio" },
   { value: "ph", label: "PH", grupo: "depto", ayuda: "Propiedad horizontal" },
+  { value: "local", label: "Local comercial", grupo: "comercial", ayuda: "Local, salón u oficina" },
   { value: "campo", label: "Campo / fracción", grupo: "campo", ayuda: "Por hectárea" },
 ] as const;
 
@@ -88,6 +91,11 @@ export const EXTRAS: Record<GrupoTasador, { value: string; label: string; pct?: 
     { value: "cochera", label: "Cochera", pct: 8 },
     { value: "amenities", label: "Amenities (pileta, SUM)", pct: 5 },
     { value: "frente", label: "Al frente / luminoso", pct: 4 },
+  ],
+  comercial: [
+    { value: "esquina", label: "Esquina", pct: 8 },
+    { value: "avenida", label: "Sobre avenida o ruta", pct: 10 },
+    { value: "vidriera", label: "Vidriera y cortina", pct: 2 },
   ],
   campo: [
     { value: "casco", label: "Casa o casco", usd: 40000 },
@@ -235,6 +243,14 @@ export const detallesSchema = z.object({
   luz: opt,
   calle: opt,
   mejoras: z.array(z.string().max(30)).max(20).optional(),
+  /** Local comercial: frente (ancho) y fondo (largo) en metros. */
+  localAncho: medida,
+  localLargo: medida,
+  /** Otras superficies (vivienda, depósito, patio…) con sus medidas. */
+  otrasSup: z
+    .array(z.object({ nombre: z.string().trim().max(60).optional(), uso: z.string().max(20), ancho: medida, largo: medida, m2: z.number().min(0).max(100_000).optional() }))
+    .max(15)
+    .optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   notas: z.string().max(1000).optional(),
@@ -249,19 +265,45 @@ export type DetallesTasacion = z.infer<typeof detallesSchema> & {
   ubicacionAuto?: { fuente: string; texto: string };
 };
 
+/** Cómo se valúa cada superficie adicional: sobre el valor de casa o de local de la zona, con un porcentaje. */
+export const USOS_SUPERFICIE = [
+  { value: "vivienda", label: "Vivienda", base: "casa", factor: 1, edificada: true },
+  { value: "local", label: "Local comercial", base: "local", factor: 1, edificada: true },
+  { value: "oficina", label: "Oficina", base: "local", factor: 1, edificada: true },
+  { value: "deposito", label: "Depósito / galpón", base: "local", factor: 0.5, edificada: true },
+  { value: "semicubierto", label: "Semicubierto / galería", base: "casa", factor: 0.35, edificada: true },
+  { value: "patio", label: "Patio / descubierto", base: "casa", factor: 0.1, edificada: false },
+] as const;
+export const m2DeSuperficie = (o: { ancho?: number; largo?: number; m2?: number }) =>
+  Number(o.m2) > 0 ? Number(o.m2) : Math.round(Number(o.ancho ?? 0) * Number(o.largo ?? 0) * 100) / 100;
+
 /** Acepta "-34.92, -58.36", un link de Google Maps (…@-34.92,-58.36… o …q=-34.92,-58.36…) o "34.92°S 58.36°W". */
 export function parsearCoordenadas(texto: string): { lat: number; lng: number } | null {
-  const t = String(texto ?? "").trim();
+  const t = String(texto ?? "").trim().replace(/[′’']/g, "'").replace(/[″”“]|''/g, '"').replace(/º/g, "°");
   if (!t) return null;
-  const gms = /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EOW])/i.exec(t);
+  // Link de Google Maps: primero el lugar marcado (!3d…!4d…), después ?q= / ll= y por último el centro (@lat,lng).
+  const lugar = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(t);
+  if (lugar) return validas(Number(lugar[1]), Number(lugar[2]));
+  const q = /[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i.exec(t);
+  if (q) return validas(Number(q[1]), Number(q[2]));
+  const arroba = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(t);
+  if (arroba) return validas(Number(arroba[1]), Number(arroba[2]));
+  // Grados, minutos y segundos: 34°54'41.37"S 58°21'30.43"W (también con coma decimal u "O" de oeste).
+  const num = "(\\d+(?:[.,]\\d+)?)";
+  const gms = new RegExp(`${num}\\s*°\\s*(?:${num}\\s*'\\s*)?(?:${num}\\s*"\\s*)?([NS])[\\s,;]+${num}\\s*°\\s*(?:${num}\\s*'\\s*)?(?:${num}\\s*"\\s*)?([EOW])`, "i").exec(t);
   if (gms) {
-    const lat = Number(gms[1]) * (/s/i.test(gms[2]) ? -1 : 1);
-    const lng = Number(gms[3]) * (/[ow]/i.test(gms[4]) ? -1 : 1);
-    return validas(lat, lng);
+    const dec = (g?: string, m?: string, s?: string) => [g, m, s].reduce((acc, v, k) => acc + (v ? Number(v.replace(",", ".")) / 60 ** k : 0), 0);
+    const lat = dec(gms[1], gms[2], gms[3]) * (/s/i.test(gms[4]) ? -1 : 1);
+    const lng = dec(gms[5], gms[6], gms[7]) * (/[ow]/i.test(gms[8]) ? -1 : 1);
+    return validas(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
   }
-  const par = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(t);
+  const viejo = /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EOW])/i.exec(t);
+  if (viejo) return validas(Number(viejo[1]) * (/s/i.test(viejo[2]) ? -1 : 1), Number(viejo[3]) * (/[ow]/i.test(viejo[4]) ? -1 : 1));
+  const par = /(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/.exec(t);
   return par ? validas(Number(par[1]), Number(par[2])) : null;
 }
+/** Links cortos de Google Maps (maps.app.goo.gl): hay que seguir la redirección en el servidor. */
+export const esLinkCortoMaps = (texto: string) => /(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\//i.test(texto);
 const validas = (lat: number, lng: number) => (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null);
 
 export const ESTADOS_TASACION = [
@@ -288,7 +330,9 @@ export type ValoresZona = {
   casa_m2: number;
   /** USD por m² cubierto de departamento usado. */
   depto_m2: number;
-  /** USD por hectárea de campo mixto. */
+  /** USD por m² cubierto de local comercial (incluye su parte del terreno). */
+  local_m2: number;
+  /** USD por hectárea de campo mixto (fracción de 50 a 200 ha). */
   campo_ha: number;
 };
 
@@ -298,34 +342,37 @@ export type ValoresZona = {
  * por cercanía y deben ajustarse desde el panel (Tasador → Valores por zona).
  */
 export const VALORES_INICIALES: Record<string, ValoresZona & { relevado: (keyof ValoresZona)[] }> = {
-  "la-plata": { lote_m2: 120, casa_m2: 900, depto_m2: 1400, campo_ha: 9000, relevado: ["depto_m2", "casa_m2"] },
-  berisso: { lote_m2: 60, casa_m2: 650, depto_m2: 950, campo_ha: 6000, relevado: [] },
-  ensenada: { lote_m2: 65, casa_m2: 700, depto_m2: 1000, campo_ha: 6000, relevado: [] },
-  "presidente-peron": { lote_m2: 55, casa_m2: 650, depto_m2: 900, campo_ha: 12000, relevado: ["lote_m2"] },
-  "san-vicente": { lote_m2: 39, casa_m2: 650, depto_m2: 900, campo_ha: 10000, relevado: ["lote_m2"] },
-  brandsen: { lote_m2: 35, casa_m2: 650, depto_m2: 900, campo_ha: 8000, relevado: [] },
-  "general-paz": { lote_m2: 25, casa_m2: 600, depto_m2: 850, campo_ha: 6500, relevado: [] },
-  canuelas: { lote_m2: 52, casa_m2: 750, depto_m2: 1000, campo_ha: 12000, relevado: ["lote_m2"] },
-  monte: { lote_m2: 30, casa_m2: 650, depto_m2: 900, campo_ha: 7500, relevado: [] },
-  lobos: { lote_m2: 30, casa_m2: 650, depto_m2: 900, campo_ha: 10000, relevado: ["campo_ha"] },
-  "roque-perez": { lote_m2: 22, casa_m2: 600, depto_m2: 850, campo_ha: 7000, relevado: [] },
-  saladillo: { lote_m2: 22, casa_m2: 600, depto_m2: 850, campo_ha: 6500, relevado: ["campo_ha"] },
-  magdalena: { lote_m2: 25, casa_m2: 600, depto_m2: 850, campo_ha: 5000, relevado: [] },
-  "punta-indio": { lote_m2: 20, casa_m2: 550, depto_m2: 800, campo_ha: 4000, relevado: [] },
+  // Locales y campos: relevados en diciembre 2026 con avisos de MercadoLibre, Argenprop, Zonaprop y Agrofy
+  // (precio publicado ÷ m² cubiertos o ÷ hectáreas, llevado a una fracción de 50 a 200 ha).
+  "la-plata": { lote_m2: 120, casa_m2: 900, depto_m2: 1400, local_m2: 850, campo_ha: 9000, relevado: ["depto_m2", "casa_m2", "local_m2"] },
+  berisso: { lote_m2: 60, casa_m2: 650, depto_m2: 950, local_m2: 600, campo_ha: 6000, relevado: [] },
+  ensenada: { lote_m2: 65, casa_m2: 700, depto_m2: 1000, local_m2: 650, campo_ha: 6000, relevado: [] },
+  "presidente-peron": { lote_m2: 55, casa_m2: 650, depto_m2: 900, local_m2: 1350, campo_ha: 12000, relevado: ["lote_m2", "local_m2"] },
+  "san-vicente": { lote_m2: 39, casa_m2: 650, depto_m2: 900, local_m2: 2000, campo_ha: 10000, relevado: ["lote_m2", "local_m2"] },
+  brandsen: { lote_m2: 35, casa_m2: 650, depto_m2: 900, local_m2: 400, campo_ha: 7500, relevado: ["local_m2", "campo_ha"] },
+  "general-paz": { lote_m2: 25, casa_m2: 600, depto_m2: 850, local_m2: 500, campo_ha: 8000, relevado: ["campo_ha"] },
+  canuelas: { lote_m2: 52, casa_m2: 750, depto_m2: 1000, local_m2: 1400, campo_ha: 5500, relevado: ["lote_m2", "local_m2", "campo_ha"] },
+  monte: { lote_m2: 30, casa_m2: 650, depto_m2: 900, local_m2: 650, campo_ha: 12000, relevado: ["campo_ha"] },
+  lobos: { lote_m2: 30, casa_m2: 650, depto_m2: 900, local_m2: 1200, campo_ha: 15000, relevado: ["campo_ha"] },
+  "roque-perez": { lote_m2: 22, casa_m2: 600, depto_m2: 850, local_m2: 500, campo_ha: 6700, relevado: ["campo_ha"] },
+  saladillo: { lote_m2: 22, casa_m2: 600, depto_m2: 850, local_m2: 550, campo_ha: 7500, relevado: ["campo_ha"] },
+  magdalena: { lote_m2: 25, casa_m2: 600, depto_m2: 850, local_m2: 500, campo_ha: 6500, relevado: ["campo_ha"] },
+  "punta-indio": { lote_m2: 20, casa_m2: 550, depto_m2: 800, local_m2: 450, campo_ha: 5000, relevado: ["campo_ha"] },
 };
 
-const VALOR_GENERICO: ValoresZona = { lote_m2: 30, casa_m2: 650, depto_m2: 900, campo_ha: 7000 };
+const VALOR_GENERICO: ValoresZona = { lote_m2: 30, casa_m2: 650, depto_m2: 900, local_m2: 800, campo_ha: 7000 };
 
 export const CAMPOS_VALOR: { campo: keyof ValoresZona; label: string; unidad: string }[] = [
   { campo: "lote_m2", label: "Lote", unidad: "USD/m²" },
   { campo: "casa_m2", label: "Casa (construido)", unidad: "USD/m²" },
   { campo: "depto_m2", label: "Depto / PH", unidad: "USD/m²" },
+  { campo: "local_m2", label: "Local comercial", unidad: "USD/m²" },
   { campo: "campo_ha", label: "Campo", unidad: "USD/ha" },
 ];
 
 export function valoresIniciales(partido: string): ValoresZona {
   const v = VALORES_INICIALES[partido];
-  return v ? { lote_m2: v.lote_m2, casa_m2: v.casa_m2, depto_m2: v.depto_m2, campo_ha: v.campo_ha } : { ...VALOR_GENERICO };
+  return v ? { lote_m2: v.lote_m2, casa_m2: v.casa_m2, depto_m2: v.depto_m2, local_m2: v.local_m2, campo_ha: v.campo_ha } : { ...VALOR_GENERICO };
 }
 
 /** Mezcla los valores guardados en la base (si hay) sobre los iniciales. */
@@ -382,6 +429,7 @@ export function faltanteTasador(d: CaracteristicasTasador): string | null {
   if (g === "casa" && !(Number(d.supCubierta) > 0)) return "Indicá los m² cubiertos de la casa.";
   if (g === "casa" && !(Number(d.supTerreno) > 0)) return "Indicá los m² del terreno.";
   if (g === "depto" && !(Number(d.supCubierta) > 0)) return "Indicá los m² cubiertos.";
+  if (g === "comercial" && !(Number(d.supCubierta) > 0)) return "Indicá los m² del local.";
   return null;
 }
 
@@ -529,11 +577,31 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     return m2 * zona.lote_m2 * f;
   };
 
+  /** Superficies adicionales de la ficha (otro local, vivienda, depósito, patio…), cada una con su valor. */
+  const otrasSuperficies = (fe: number) => {
+    let suma = 0;
+    for (const o of (det?.otrasSup ?? []).filter((x) => m2DeSuperficie(x) > 0)) {
+      const uso = USOS_SUPERFICIE.find((u) => u.value === o.uso) ?? USOS_SUPERFICIE[2];
+      const m2 = m2DeSuperficie(o);
+      const base = uso.base === "casa" ? zona.casa_m2 : zona.local_m2;
+      const importe = m2 * base * uso.factor * (uso.edificada ? fe : 1);
+      const medidas = Number(o.ancho) > 0 && Number(o.largo) > 0 && !(Number(o.m2) > 0) ? ` (${o.ancho} × ${o.largo} m)` : "";
+      desglose.push({
+        concepto: o.nombre?.trim() || uso.label,
+        detalle: `${uso.label}: ${m2.toLocaleString("es-AR")} m²${medidas} × USD ${base}/m² de ${uso.base === "casa" ? "casa" : "local"}${uso.factor !== 1 ? ` al ${Math.round(uso.factor * 100)}%` : ""}`,
+        importe: Math.round(importe),
+      });
+      suma += importe;
+    }
+    return suma;
+  };
+
   if (g === "lote") {
     superficie = Number(d.supTerreno ?? 0);
     total = terreno(superficie, true);
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "casa") {
+    const fe = factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno");
     const m2Terreno = Number(d.supTerreno ?? 0);
     superficie = Number(d.supCubierta ?? 0);
     margenPct = 15;
@@ -552,7 +620,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
       desglose.push({ concepto: "Semicubierto", detalle: `${semi} m² de galería o quincho al 35%`, importe: Math.round(v) });
       vConstruccion += v;
     }
-    total = vTerreno + vConstruccion + extrasUsd("casa", factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
+    total = vTerreno + vConstruccion + extrasUsd("casa", fe) + otrasSuperficies(fe);
     if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "depto") {
@@ -570,8 +638,35 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     f *= ajuste("Antigüedad", labelOpcion(ANTIGUEDADES, d.antiguedad ?? "hasta-10"), factorDe(ANTIGUEDADES, d.antiguedad ?? "hasta-10"));
     f *= extrasPct("depto");
     if (det) f *= calidadConstruccion();
-    total = homogenea * zona.depto_m2 * f;
+    total = homogenea * zona.depto_m2 * f + otrasSuperficies(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
+    total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
+  } else if (g === "comercial") {
+    const ancho = Number(det?.localAncho ?? 0);
+    const largo = Number(det?.localLargo ?? 0);
+    superficie = ancho > 0 && largo > 0 ? Math.round(ancho * largo * 100) / 100 : Number(d.supCubierta ?? 0);
+    margenPct = 15;
+    desglose.push({
+      concepto: "Valor de referencia",
+      detalle: `Local comercial en ${partido}: ${superficie.toLocaleString("es-AR")} m²${ancho > 0 && largo > 0 ? ` (${ancho} m de frente × ${largo} m de fondo)` : ""} × USD ${zona.local_m2}/m²`,
+      importe: Math.round(superficie * zona.local_m2),
+    });
+    const fe = factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno");
+    let f = 1;
+    f *= ajuste("Estado", labelOpcion(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"), fe);
+    f *= ajuste("Antigüedad", labelOpcion(ANTIGUEDADES, d.antiguedad ?? "hasta-10"), factorDe(ANTIGUEDADES, d.antiguedad ?? "hasta-10"));
+    f *= extrasPct("comercial");
+    if (det) f *= calidadConstruccion();
+    total = superficie * zona.local_m2 * f;
+    const otras = (det?.otrasSup ?? []).filter((o) => m2DeSuperficie(o) > 0);
+    total += otrasSuperficies(fe);
+    const semi = Number(d.supDescubierta ?? 0);
+    if (!otras.length && semi > 0) {
+      const v = semi * zona.casa_m2 * 0.35 * fe;
+      desglose.push({ concepto: "Otras superficies", detalle: `${semi} m² de depósito, patio o semicubierto al 35%`, importe: Math.round(v) });
+      total += v;
+    }
+    if (det) total += mejorasDetalle(fe);
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else {
     superficie = Number(d.supTerreno ?? 0);
@@ -684,10 +779,16 @@ export function caracteristicas(t: Pick<Tasacion, "tipo" | "datos"> & { detalles
   if (g === "campo") f.push({ etiqueta: "Superficie", valor: `${n(d.supTerreno)} ha` });
   else if (d.supTerreno) f.push({ etiqueta: g === "lote" ? "Superficie" : "Terreno", valor: `${n(d.supTerreno)} m²` });
   if (d.supCubierta) f.push({ etiqueta: "Superficie cubierta", valor: `${n(d.supCubierta)} m²` });
-  if (d.supDescubierta) f.push({ etiqueta: g === "depto" ? "Balcón / patio" : "Semicubierta", valor: `${n(d.supDescubierta)} m²` });
-  if (d.entorno && g !== "depto" && g !== "campo") f.push({ etiqueta: "Ubicación", valor: labelOpcion(ENTORNOS, d.entorno) });
-  if (d.estado && (g === "casa" || g === "depto")) f.push({ etiqueta: "Estado", valor: labelOpcion(ESTADOS_CONSERVACION, d.estado) });
-  if (d.antiguedad && (g === "casa" || g === "depto")) f.push({ etiqueta: "Antigüedad", valor: labelOpcion(ANTIGUEDADES, d.antiguedad) });
+  if (d.supDescubierta) f.push({ etiqueta: g === "depto" ? "Balcón / patio" : g === "comercial" ? "Otras superficies" : "Semicubierta", valor: `${n(d.supDescubierta)} m²` });
+  if (g === "comercial" && t.detalles?.localAncho && t.detalles?.localLargo)
+    f.push({ etiqueta: "Medidas del local", valor: `${t.detalles.localAncho} m de frente × ${t.detalles.localLargo} m de fondo (${n(Math.round(t.detalles.localAncho * t.detalles.localLargo * 100) / 100)} m²)` });
+  for (const o of t.detalles?.otrasSup ?? []) {
+    const m2 = m2DeSuperficie(o);
+    if (m2 > 0) f.push({ etiqueta: o.nombre?.trim() || labelOpcion(USOS_SUPERFICIE, o.uso), valor: `${n(m2)} m²${Number(o.ancho) > 0 && Number(o.largo) > 0 ? ` (${o.ancho} × ${o.largo} m)` : ""}` });
+  }
+  if (d.entorno && g !== "depto" && g !== "campo" && g !== "comercial") f.push({ etiqueta: "Ubicación", valor: labelOpcion(ENTORNOS, d.entorno) });
+  if (d.estado && conEdificacion(g)) f.push({ etiqueta: "Estado", valor: labelOpcion(ESTADOS_CONSERVACION, d.estado) });
+  if (d.antiguedad && conEdificacion(g)) f.push({ etiqueta: "Antigüedad", valor: labelOpcion(ANTIGUEDADES, d.antiguedad) });
   if (d.aptitud && g === "campo") f.push({ etiqueta: "Aptitud", valor: labelOpcion(APTITUDES, d.aptitud) });
   if (d.acceso && g === "campo") f.push({ etiqueta: "Acceso", valor: labelOpcion(ACCESOS, d.acceso) });
   if (d.escritura) f.push({ etiqueta: "Documentación", valor: labelOpcion(ESCRITURAS, d.escritura) });

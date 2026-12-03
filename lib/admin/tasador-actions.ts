@@ -13,10 +13,13 @@ import { lineasCercanas } from "@/lib/transporte";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
+  TIPOS_TASADOR,
   GRUPOS_COEF,
   calcularTasacion,
   detallesSchema,
+  esLinkCortoMaps,
   informeEfectivo,
+  parsearCoordenadas,
   mapTasacion,
   valoresDesdeFilas,
   type Coeficientes,
@@ -256,11 +259,15 @@ export async function guardarValoresZonaAction(partido: string, valores: Record<
 
 export async function actualizarTasacionAction(
   id: string,
-  cambios: { estado?: EstadoTasacion; notas?: string; nombre?: string; telefono?: string; email?: string }
+  cambios: { estado?: EstadoTasacion; notas?: string; nombre?: string; telefono?: string; email?: string; tipo?: string }
 ): Promise<Resultado> {
   try {
     const perfil = await requireRole("administrador", "supervisor");
     const fila: Record<string, string | null> = {};
+    if (cambios.tipo !== undefined) {
+      if (!TIPOS_TASADOR.some((x) => x.value === cambios.tipo)) throw new AdminActionError("Tipo de inmueble inválido.");
+      fila.tipo = cambios.tipo;
+    }
     if (cambios.nombre !== undefined) {
       const nombre = cambios.nombre.trim().slice(0, 160);
       if (nombre.length < 2) throw new AdminActionError("Ingresá el nombre del propietario.");
@@ -390,16 +397,44 @@ export async function eliminarTasacionAction(id: string): Promise<Resultado> {
 }
 
 /** Busca las coordenadas a partir de la dirección cargada (Google Maps y, si no, OpenStreetMap). */
-export async function ubicarPorDireccionAction(id: string): Promise<Resultado<{ lat: number; lng: number; fuente: string; texto: string }>> {
+export async function ubicarPorDireccionAction(id: string, texto?: string): Promise<Resultado<{ lat: number; lng: number; fuente: string; texto: string }>> {
   try {
     await requireRole("administrador", "supervisor");
     const admin = (await getSupabaseAdminClient())!;
     const { data: fila } = await admin.from("tasaciones").select("direccion, localidad, partido").eq("id", id).maybeSingle();
     if (!fila) throw new AdminActionError("No se encontró la tasación.");
-    if (!fila.direccion) throw new AdminActionError("El pedido no tiene dirección cargada.");
-    const u = await geocodificar(String(fila.direccion), (fila.localidad as string | null) ?? null, nombrePartido(String(fila.partido)));
-    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión en Google Maps ni en OpenStreetMap. Cargá las coordenadas a mano.");
+    // Si escribieron una dirección en el campo Ubicación ("Calle 1234, Localidad"), se usa esa.
+    const escrita = String(texto ?? "").trim();
+    const [calle, ...resto] = escrita.split(",").map((x) => x.trim()).filter(Boolean);
+    const direccion = calle || (fila.direccion as string | null);
+    const localidad = resto[0] || ((fila.localidad as string | null) ?? null);
+    if (!direccion) throw new AdminActionError("Escribí la dirección en Ubicación (calle y altura, localidad) o cargala en el pedido.");
+    const u = await geocodificar(String(direccion), localidad, nombrePartido(String(fila.partido)));
+    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión: en muchas zonas los registros públicos no tienen la numeración de las calles. Pegá en Ubicación el link de Google Maps del lugar o las coordenadas.");
     return { ok: true, ...u };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Sigue un link corto de Google Maps (maps.app.goo.gl) y devuelve las coordenadas del lugar marcado. */
+export async function coordenadasDeLinkAction(url: string): Promise<Resultado<{ lat: number; lng: number }>> {
+  try {
+    await requireRole("administrador", "supervisor");
+    const link = /https?:\/\/\S+/.exec(String(url ?? ""))?.[0];
+    if (!link || !esLinkCortoMaps(link)) throw new AdminActionError("Pegá el link de Google Maps completo (https://maps.app.goo.gl/…).");
+    const r = await fetch(link, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "es-AR,es" }, signal: AbortSignal.timeout(10000) });
+    let destino = r.url;
+    try {
+      destino = decodeURIComponent(destino);
+    } catch {}
+    let c = parsearCoordenadas(destino);
+    if (!c) {
+      const html = await r.text();
+      c = parsearCoordenadas(/https:\/\/www\.google\.[a-z.]+\/maps\/[^"'\s<>]*!3d-?\d[^"'\s<>]*/.exec(html)?.[0] ?? "") ?? parsearCoordenadas(/@-?\d+\.\d+,-?\d+\.\d+/.exec(html)?.[0] ?? "");
+    }
+    if (!c) throw new AdminActionError("No pude leer la ubicación de ese link. Copiá las coordenadas desde Google Maps (clic derecho sobre el lugar) y pegalas.");
+    return { ok: true, ...c };
   } catch (err) {
     return fail(err);
   }
