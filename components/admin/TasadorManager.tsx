@@ -7,6 +7,7 @@ import { Copy, FileSignature, FileText, Loader2, MessageCircle, Pencil, Plus, Sa
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
+  TIPOS_TASADOR,
   VALORES_INICIALES,
   caracteristicas,
   descripcionInmueble,
@@ -234,6 +235,19 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
         >
           <Pencil className="h-4 w-4" /> Editar contacto
         </button>
+        <select
+          value={t.tipo}
+          disabled={pendiente}
+          title="Tipo de inmueble"
+          onChange={(e) => correr(() => actualizarTasacionAction(t.id, { tipo: e.target.value }))}
+          className={`${input} w-auto`}
+        >
+          {TIPOS_TASADOR.map((x) => (
+            <option key={x.value} value={x.value}>
+              {x.label}
+            </option>
+          ))}
+        </select>
         <select
           value={t.estado}
           disabled={pendiente}

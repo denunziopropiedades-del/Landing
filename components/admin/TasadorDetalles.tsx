@@ -20,6 +20,9 @@ import {
   TIPOS_PILETA,
   grupoDe,
   esLinkCortoMaps,
+  conEdificacion,
+  m2DeSuperficie,
+  USOS_SUPERFICIE,
   parsearCoordenadas,
   usd,
   valorCoef,
@@ -85,7 +88,7 @@ export function FichaDetalles({
   const [d, setD] = useState<DetallesTasacion>({ ...previo, puntos: undefined, desgloseFinal: undefined, generadoEn: undefined });
   const [coordTexto, setCoordTexto] = useState(previo.lat != null && previo.lng != null ? `${previo.lat}, ${previo.lng}` : "");
   const g = grupoDe(t.tipo);
-  const conConstruccion = g === "casa" || g === "depto";
+  const conConstruccion = conEdificacion(g);
   const set = <K extends keyof DetallesTasacion>(k: K, v: DetallesTasacion[K]) => setD((p) => ({ ...p, [k]: v }));
 
   const fichaLimpia = (): DetallesTasacion | null => {
@@ -179,6 +182,56 @@ export function FichaDetalles({
       <p className="mt-1 text-xs text-brand-black/60">
         Completá lo que verificaste. Lo que quede en &quot;Sin dato&quot; no se usa en el cálculo. Los ajustes salen de tus coeficientes (pestaña Coeficientes).
       </p>
+
+      {g === "comercial" && (
+        <>
+          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Medidas del local</p>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Numero label="Frente / ancho (m)" valor={d.localAncho} onChange={(v) => set("localAncho", v)} decimal />
+            <Numero label="Fondo / largo (m)" valor={d.localLargo} onChange={(v) => set("localLargo", v)} decimal />
+            <div className={campo}>
+              Superficie del local
+              <p className="mt-1 rounded-lg bg-black/5 px-3 py-2 text-sm font-bold text-brand-black">
+                {d.localAncho && d.localLargo ? `${(Math.round(d.localAncho * d.localLargo * 100) / 100).toLocaleString("es-AR")} m²` : `${Number(t.datos.supCubierta ?? 0).toLocaleString("es-AR")} m² (del pedido)`}
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Otras superficies (vivienda, depósito, patio…)</p>
+          <div className="mt-2 space-y-2">
+            {(d.otrasSup ?? []).map((o, i) => {
+              const cambiar = (c: Partial<typeof o>) => set("otrasSup", (d.otrasSup ?? []).map((x, k) => (k === i ? { ...x, ...c } : x)));
+              return (
+                <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-black/10 p-2 sm:grid-cols-6">
+                  <label className={`${campo} col-span-2`}>
+                    Nombre
+                    <input value={o.nombre ?? ""} onChange={(e) => cambiar({ nombre: e.target.value })} maxLength={60} placeholder="Ej. Vivienda al fondo" className={`${input} mt-1`} />
+                  </label>
+                  <Selector label="Uso" valor={o.uso} opciones={USOS_SUPERFICIE} onChange={(v) => cambiar({ uso: v ?? "deposito" })} />
+                  <Numero label="Ancho (m)" valor={o.ancho} onChange={(v) => cambiar({ ancho: v, m2: undefined })} decimal />
+                  <Numero label="Largo (m)" valor={o.largo} onChange={(v) => cambiar({ largo: v, m2: undefined })} decimal />
+                  <div className="flex items-end gap-2">
+                    <Numero label="m²" valor={o.m2 ?? (m2DeSuperficie(o) || undefined)} onChange={(v) => cambiar({ m2: v })} decimal />
+                    <button type="button" onClick={() => set("otrasSup", (d.otrasSup ?? []).filter((_, k) => k !== i))} className="mb-1 rounded-lg px-2 py-2 text-xs font-bold text-red-700 hover:bg-red-50">
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => set("otrasSup", [...(d.otrasSup ?? []), { uso: "vivienda" }])}
+              className="rounded-full border border-black/15 px-4 py-2 text-xs font-bold text-brand-black hover:bg-black/5"
+            >
+              + Agregar superficie
+            </button>
+            <p className="text-xs text-brand-black/50">
+              Vivienda al 100% del valor de casa · oficina al 100% del valor de local · depósito al 50% del local · semicubierto al 35% y patio al 10% del valor de casa.
+            </p>
+          </div>
+        </>
+      )}
 
       {conConstruccion && (
         <>

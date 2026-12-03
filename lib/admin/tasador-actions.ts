@@ -13,6 +13,7 @@ import { lineasCercanas } from "@/lib/transporte";
 import {
   CAMPOS_VALOR,
   ESTADOS_TASACION,
+  TIPOS_TASADOR,
   GRUPOS_COEF,
   calcularTasacion,
   detallesSchema,
@@ -258,11 +259,15 @@ export async function guardarValoresZonaAction(partido: string, valores: Record<
 
 export async function actualizarTasacionAction(
   id: string,
-  cambios: { estado?: EstadoTasacion; notas?: string; nombre?: string; telefono?: string; email?: string }
+  cambios: { estado?: EstadoTasacion; notas?: string; nombre?: string; telefono?: string; email?: string; tipo?: string }
 ): Promise<Resultado> {
   try {
     const perfil = await requireRole("administrador", "supervisor");
     const fila: Record<string, string | null> = {};
+    if (cambios.tipo !== undefined) {
+      if (!TIPOS_TASADOR.some((x) => x.value === cambios.tipo)) throw new AdminActionError("Tipo de inmueble inválido.");
+      fila.tipo = cambios.tipo;
+    }
     if (cambios.nombre !== undefined) {
       const nombre = cambios.nombre.trim().slice(0, 160);
       if (nombre.length < 2) throw new AdminActionError("Ingresá el nombre del propietario.");
