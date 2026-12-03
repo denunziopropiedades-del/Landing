@@ -198,7 +198,7 @@ export default function AsistenteConfig({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-semibold text-brand-black">Seguimientos</p>
-              <p className="text-xs text-brand-black/60">Una vez por día escribe a quien dejó de responder (máximo según lo que elijas).</p>
+              <p className="text-xs text-brand-black/60">Revisa cada hora (de 9 a 20 h) y escribe a quien dejó de responder después de las horas que elijas (mínimo 3), hasta el máximo de seguimientos.</p>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={cfg.seguimiento_activo} onChange={(e) => set("seguimiento_activo", e.target.checked)} className="h-5 w-5" />
@@ -208,7 +208,7 @@ export default function AsistenteConfig({
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <div>
               <span className={label}>Horas sin respuesta</span>
-              <input type="number" min={12} className={input} value={cfg.seguimiento_horas} onChange={(e) => set("seguimiento_horas", Number(e.target.value))} />
+              <input type="number" min={3} className={input} value={cfg.seguimiento_horas} onChange={(e) => set("seguimiento_horas", Number(e.target.value))} />
             </div>
             <div>
               <span className={label}>Máximo de seguimientos</span>

@@ -87,7 +87,7 @@ export async function guardarConfigAsistenteAction(cfg: ConfigAsistente): Promis
       info_negocio: (cfg.info_negocio ?? "").slice(0, 6000),
       instrucciones: (cfg.instrucciones ?? "").slice(0, 4000),
       seguimiento_activo: !!cfg.seguimiento_activo,
-      seguimiento_horas: Math.min(Math.max(Number(cfg.seguimiento_horas) || 48, 12), 24 * 30),
+      seguimiento_horas: Math.min(Math.max(Number(cfg.seguimiento_horas) || 48, 3), 24 * 30),
       seguimiento_max: Math.min(Math.max(Number(cfg.seguimiento_max) || 1, 1), 5),
       seguimiento_plantilla: (cfg.seguimiento_plantilla ?? "").trim().slice(0, 120),
       seguimiento_idioma: (cfg.seguimiento_idioma || "es_AR").trim().slice(0, 10),

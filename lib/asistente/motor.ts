@@ -553,11 +553,14 @@ export async function procesarEntrante(supabase: SupabaseClient, convId: string,
   });
 }
 
-/** Seguimientos automáticos (cron diario). */
+/** Seguimientos automáticos (cron cada hora, de 9 a 20 h de Argentina). */
 export async function correrSeguimientos(supabase: SupabaseClient, tokenPedido: string | null): Promise<{ enviados: number; borradores: number; errores: number }> {
   const cuenta = { enviados: 0, borradores: 0, errores: 0 };
   const cfg = await leerConfig(supabase);
   if (!cfg.activo || !cfg.seguimiento_activo || !cfg.canales.length) return cuenta;
+  // Corre cada hora, pero solo escribe en horario razonable (9 a 21 h de Argentina).
+  const horaAr = (new Date().getUTCHours() + 21) % 24;
+  if (horaAr < 9 || horaAr > 21) return cuenta;
   const token = tokenGateway(tokenPedido);
 
   const limite = new Date(Date.now() - cfg.seguimiento_horas * 3600 * 1000).toISOString();

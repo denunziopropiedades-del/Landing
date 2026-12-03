@@ -5,7 +5,7 @@ import { correrSeguimientos } from "@/lib/asistente/motor";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-/** Seguimientos del asistente de IA a quienes dejaron de responder (una vez por día). */
+/** seguimientos del asistente de IA a quienes dejaron de responder (cada hora, de 9 a 20 h). */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const auth = request.headers.get("authorization");
