@@ -268,7 +268,8 @@ export type DetallesTasacion = z.infer<typeof detallesSchema> & {
 /** Cómo se valúa cada superficie adicional: sobre el valor de casa o de local de la zona, con un porcentaje. */
 export const USOS_SUPERFICIE = [
   { value: "vivienda", label: "Vivienda", base: "casa", factor: 1, edificada: true },
-  { value: "oficina", label: "Oficina / local", base: "local", factor: 1, edificada: true },
+  { value: "local", label: "Local comercial", base: "local", factor: 1, edificada: true },
+  { value: "oficina", label: "Oficina", base: "local", factor: 1, edificada: true },
   { value: "deposito", label: "Depósito / galpón", base: "local", factor: 0.5, edificada: true },
   { value: "semicubierto", label: "Semicubierto / galería", base: "casa", factor: 0.35, edificada: true },
   { value: "patio", label: "Patio / descubierto", base: "casa", factor: 0.1, edificada: false },
@@ -576,11 +577,31 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     return m2 * zona.lote_m2 * f;
   };
 
+  /** Superficies adicionales de la ficha (otro local, vivienda, depósito, patio…), cada una con su valor. */
+  const otrasSuperficies = (fe: number) => {
+    let suma = 0;
+    for (const o of (det?.otrasSup ?? []).filter((x) => m2DeSuperficie(x) > 0)) {
+      const uso = USOS_SUPERFICIE.find((u) => u.value === o.uso) ?? USOS_SUPERFICIE[2];
+      const m2 = m2DeSuperficie(o);
+      const base = uso.base === "casa" ? zona.casa_m2 : zona.local_m2;
+      const importe = m2 * base * uso.factor * (uso.edificada ? fe : 1);
+      const medidas = Number(o.ancho) > 0 && Number(o.largo) > 0 && !(Number(o.m2) > 0) ? ` (${o.ancho} × ${o.largo} m)` : "";
+      desglose.push({
+        concepto: o.nombre?.trim() || uso.label,
+        detalle: `${uso.label}: ${m2.toLocaleString("es-AR")} m²${medidas} × USD ${base}/m² de ${uso.base === "casa" ? "casa" : "local"}${uso.factor !== 1 ? ` al ${Math.round(uso.factor * 100)}%` : ""}`,
+        importe: Math.round(importe),
+      });
+      suma += importe;
+    }
+    return suma;
+  };
+
   if (g === "lote") {
     superficie = Number(d.supTerreno ?? 0);
     total = terreno(superficie, true);
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "casa") {
+    const fe = factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno");
     const m2Terreno = Number(d.supTerreno ?? 0);
     superficie = Number(d.supCubierta ?? 0);
     margenPct = 15;
@@ -599,7 +620,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
       desglose.push({ concepto: "Semicubierto", detalle: `${semi} m² de galería o quincho al 35%`, importe: Math.round(v) });
       vConstruccion += v;
     }
-    total = vTerreno + vConstruccion + extrasUsd("casa", factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
+    total = vTerreno + vConstruccion + extrasUsd("casa", fe) + otrasSuperficies(fe);
     if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "depto") {
@@ -617,7 +638,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     f *= ajuste("Antigüedad", labelOpcion(ANTIGUEDADES, d.antiguedad ?? "hasta-10"), factorDe(ANTIGUEDADES, d.antiguedad ?? "hasta-10"));
     f *= extrasPct("depto");
     if (det) f *= calidadConstruccion();
-    total = homogenea * zona.depto_m2 * f;
+    total = homogenea * zona.depto_m2 * f + otrasSuperficies(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     if (det) total += mejorasDetalle(factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno"));
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "comercial") {
@@ -638,19 +659,7 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
     if (det) f *= calidadConstruccion();
     total = superficie * zona.local_m2 * f;
     const otras = (det?.otrasSup ?? []).filter((o) => m2DeSuperficie(o) > 0);
-    for (const o of otras) {
-      const uso = USOS_SUPERFICIE.find((u) => u.value === o.uso) ?? USOS_SUPERFICIE[2];
-      const m2 = m2DeSuperficie(o);
-      const base = uso.base === "casa" ? zona.casa_m2 : zona.local_m2;
-      const importe = m2 * base * uso.factor * (uso.edificada ? fe : 1);
-      const medidas = Number(o.ancho) > 0 && Number(o.largo) > 0 && !(Number(o.m2) > 0) ? ` (${o.ancho} × ${o.largo} m)` : "";
-      desglose.push({
-        concepto: o.nombre?.trim() || uso.label,
-        detalle: `${uso.label}: ${m2.toLocaleString("es-AR")} m²${medidas} × USD ${base}/m² de ${uso.base === "casa" ? "casa" : "local"}${uso.factor !== 1 ? ` al ${Math.round(uso.factor * 100)}%` : ""}`,
-        importe: Math.round(importe),
-      });
-      total += importe;
-    }
+    total += otrasSuperficies(fe);
     const semi = Number(d.supDescubierta ?? 0);
     if (!otras.length && semi > 0) {
       const v = semi * zona.casa_m2 * 0.35 * fe;

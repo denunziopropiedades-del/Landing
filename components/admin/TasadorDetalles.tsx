@@ -197,7 +197,14 @@ export function FichaDetalles({
             </div>
           </div>
 
-          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Otras superficies (vivienda, depósito, patio…)</p>
+        </>
+      )}
+
+      {conConstruccion && (
+        <>
+          <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">
+            {g === "comercial" ? "Otras superficies (otro local, vivienda, depósito, patio…)" : "Otras construcciones (local comercial, depósito, otra vivienda…)"}
+          </p>
           <div className="mt-2 space-y-2">
             {(d.otrasSup ?? []).map((o, i) => {
               const cambiar = (c: Partial<typeof o>) => set("otrasSup", (d.otrasSup ?? []).map((x, k) => (k === i ? { ...x, ...c } : x)));
@@ -227,7 +234,7 @@ export function FichaDetalles({
               + Agregar superficie
             </button>
             <p className="text-xs text-brand-black/50">
-              Vivienda al 100% del valor de casa · oficina al 100% del valor de local · depósito al 50% del local · semicubierto al 35% y patio al 10% del valor de casa.
+              Local u oficina al 100% del valor de local · vivienda al 100% del valor de casa · depósito al 50% del local · semicubierto al 35% y patio al 10% del valor de casa.
             </p>
           </div>
         </>
