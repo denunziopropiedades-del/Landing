@@ -251,17 +251,31 @@ export type DetallesTasacion = z.infer<typeof detallesSchema> & {
 
 /** Acepta "-34.92, -58.36", un link de Google Maps (…@-34.92,-58.36… o …q=-34.92,-58.36…) o "34.92°S 58.36°W". */
 export function parsearCoordenadas(texto: string): { lat: number; lng: number } | null {
-  const t = String(texto ?? "").trim();
+  const t = String(texto ?? "").trim().replace(/[′’']/g, "'").replace(/[″”“]|''/g, '"').replace(/º/g, "°");
   if (!t) return null;
-  const gms = /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EOW])/i.exec(t);
+  // Link de Google Maps: primero el lugar marcado (!3d…!4d…), después ?q= / ll= y por último el centro (@lat,lng).
+  const lugar = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(t);
+  if (lugar) return validas(Number(lugar[1]), Number(lugar[2]));
+  const q = /[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i.exec(t);
+  if (q) return validas(Number(q[1]), Number(q[2]));
+  const arroba = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(t);
+  if (arroba) return validas(Number(arroba[1]), Number(arroba[2]));
+  // Grados, minutos y segundos: 34°54'41.37"S 58°21'30.43"W (también con coma decimal u "O" de oeste).
+  const num = "(\\d+(?:[.,]\\d+)?)";
+  const gms = new RegExp(`${num}\\s*°\\s*(?:${num}\\s*'\\s*)?(?:${num}\\s*"\\s*)?([NS])[\\s,;]+${num}\\s*°\\s*(?:${num}\\s*'\\s*)?(?:${num}\\s*"\\s*)?([EOW])`, "i").exec(t);
   if (gms) {
-    const lat = Number(gms[1]) * (/s/i.test(gms[2]) ? -1 : 1);
-    const lng = Number(gms[3]) * (/[ow]/i.test(gms[4]) ? -1 : 1);
-    return validas(lat, lng);
+    const dec = (g?: string, m?: string, s?: string) => [g, m, s].reduce((acc, v, k) => acc + (v ? Number(v.replace(",", ".")) / 60 ** k : 0), 0);
+    const lat = dec(gms[1], gms[2], gms[3]) * (/s/i.test(gms[4]) ? -1 : 1);
+    const lng = dec(gms[5], gms[6], gms[7]) * (/[ow]/i.test(gms[8]) ? -1 : 1);
+    return validas(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
   }
-  const par = /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/.exec(t);
+  const viejo = /(\d+(?:\.\d+)?)\s*°?\s*([NS])[\s,]+(\d+(?:\.\d+)?)\s*°?\s*([EOW])/i.exec(t);
+  if (viejo) return validas(Number(viejo[1]) * (/s/i.test(viejo[2]) ? -1 : 1), Number(viejo[3]) * (/[ow]/i.test(viejo[4]) ? -1 : 1));
+  const par = /(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/.exec(t);
   return par ? validas(Number(par[1]), Number(par[2])) : null;
 }
+/** Links cortos de Google Maps (maps.app.goo.gl): hay que seguir la redirección en el servidor. */
+export const esLinkCortoMaps = (texto: string) => /(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\//i.test(texto);
 const validas = (lat: number, lng: number) => (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null);
 
 export const ESTADOS_TASACION = [

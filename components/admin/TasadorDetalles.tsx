@@ -19,6 +19,7 @@ import {
   TIPOS_COCINA,
   TIPOS_PILETA,
   grupoDe,
+  esLinkCortoMaps,
   parsearCoordenadas,
   usd,
   valorCoef,
@@ -27,7 +28,7 @@ import {
   type Tasacion,
 } from "@/lib/tasador";
 import { formatoDistancia, fuentesDe } from "@/lib/puntos-interes";
-import { generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction, ubicarPorDireccionAction } from "@/lib/admin/tasador-actions";
+import { coordenadasDeLinkAction, generarTasacionFinalAction, guardarCoeficientesAction, guardarDetallesAction, ubicarPorDireccionAction } from "@/lib/admin/tasador-actions";
 
 const input = "w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm text-brand-black outline-none focus:border-brand-green-700";
 const boton = "inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -89,6 +90,10 @@ export function FichaDetalles({
 
   const fichaLimpia = (): DetallesTasacion | null => {
     const c = coordTexto.trim() ? parsearCoordenadas(coordTexto) : null;
+    if (coordTexto.trim() && !c && esLinkCortoMaps(coordTexto)) {
+      setError("Estoy leyendo el link de Google Maps, esperá un segundo y volvé a intentar.");
+      return null;
+    }
     if (coordTexto.trim() && !c) {
       setError("No entiendo las coordenadas. Pegalas como -34.929243, -58.368922 o el link de Google Maps.");
       return null;
@@ -96,6 +101,18 @@ export function FichaDetalles({
     const limpio: DetallesTasacion = { ...d, lat: c?.lat, lng: c?.lng };
     for (const k of Object.keys(limpio) as (keyof DetallesTasacion)[]) if (limpio[k] === undefined || limpio[k] === "") delete limpio[k];
     return limpio;
+  };
+
+  const cambiarCoordenadas = (texto: string) => {
+    setCoordTexto(texto);
+    setError(null);
+    if (parsearCoordenadas(texto) || !esLinkCortoMaps(texto)) return;
+    startTransition(async () => {
+      const r = await coordenadasDeLinkAction(texto);
+      if (!r.ok) return setError(r.error);
+      setCoordTexto(`${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}`);
+      setUbicacionTexto("Ubicación leída del link de Google Maps. Revisá que sea correcta.");
+    });
   };
 
   const usarUbicacion = () => {
@@ -232,7 +249,7 @@ export function FichaDetalles({
 
       <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">Ubicación</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input value={coordTexto} onChange={(e) => setCoordTexto(e.target.value)} placeholder="-34.929243, -58.368922 o link de Google Maps" className={input} />
+        <input value={coordTexto} onChange={(e) => cambiarCoordenadas(e.target.value)} placeholder={`-34.929243, -58.368922 · 34°54'41"S 58°21'30"W · link de Google Maps`} className={input} />
         <button type="button" onClick={usarUbicacion} className={`${boton} shrink-0 border border-black/15 text-brand-black/80`}>
           <LocateFixed className="h-4 w-4" /> Usar mi ubicación
         </button>

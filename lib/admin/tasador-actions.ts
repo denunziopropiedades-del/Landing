@@ -16,7 +16,9 @@ import {
   GRUPOS_COEF,
   calcularTasacion,
   detallesSchema,
+  esLinkCortoMaps,
   informeEfectivo,
+  parsearCoordenadas,
   mapTasacion,
   valoresDesdeFilas,
   type Coeficientes,
@@ -398,8 +400,31 @@ export async function ubicarPorDireccionAction(id: string): Promise<Resultado<{ 
     if (!fila) throw new AdminActionError("No se encontró la tasación.");
     if (!fila.direccion) throw new AdminActionError("El pedido no tiene dirección cargada.");
     const u = await geocodificar(String(fila.direccion), (fila.localidad as string | null) ?? null, nombrePartido(String(fila.partido)));
-    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión en Google Maps ni en OpenStreetMap. Cargá las coordenadas a mano.");
+    if (!u) throw new AdminActionError("No se encontró esa dirección con precisión (pasa con direcciones sin número o «entre calles»). Pegá en Ubicación las coordenadas o el link de Google Maps.");
     return { ok: true, ...u };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Sigue un link corto de Google Maps (maps.app.goo.gl) y devuelve las coordenadas del lugar marcado. */
+export async function coordenadasDeLinkAction(url: string): Promise<Resultado<{ lat: number; lng: number }>> {
+  try {
+    await requireRole("administrador", "supervisor");
+    const link = /https?:\/\/\S+/.exec(String(url ?? ""))?.[0];
+    if (!link || !esLinkCortoMaps(link)) throw new AdminActionError("Pegá el link de Google Maps completo (https://maps.app.goo.gl/…).");
+    const r = await fetch(link, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "es-AR,es" }, signal: AbortSignal.timeout(10000) });
+    let destino = r.url;
+    try {
+      destino = decodeURIComponent(destino);
+    } catch {}
+    let c = parsearCoordenadas(destino);
+    if (!c) {
+      const html = await r.text();
+      c = parsearCoordenadas(/https:\/\/www\.google\.[a-z.]+\/maps\/[^"'\s<>]*!3d-?\d[^"'\s<>]*/.exec(html)?.[0] ?? "") ?? parsearCoordenadas(/@-?\d+\.\d+,-?\d+\.\d+/.exec(html)?.[0] ?? "");
+    }
+    if (!c) throw new AdminActionError("No pude leer la ubicación de ese link. Copiá las coordenadas desde Google Maps (clic derecho sobre el lugar) y pegalas.");
+    return { ok: true, ...c };
   } catch (err) {
     return fail(err);
   }
