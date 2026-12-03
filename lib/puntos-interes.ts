@@ -93,7 +93,7 @@ const FILTROS_OSM: { filtro: string; radio?: number; aparte?: boolean; rubro: (t
   // Turismo: hasta 10 km.
   { filtro: '["tourism"="museum"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (t.tourism === "museum" ? "museo" : null) },
   { filtro: '["tourism"~"^(attraction|viewpoint|zoo|theme_park|aquarium)$"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (/^(attraction|viewpoint|zoo|theme_park|aquarium)$/.test(t.tourism ?? "") ? "turismo" : null) },
-  { filtro: '["historic"~"^(monument|memorial|castle|ruins|archaeological_site|building|manor|church|fort)$"]["name"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (t.historic ? "historico" : null) },
+  { filtro: '["historic"~"^(monument|castle|ruins|archaeological_site|building|manor|church|fort)$"]["name"]', radio: RADIO_TURISMO_M, aparte: true, rubro: (t) => (t.historic ? "historico" : null) },
 ];
 
 export type LineaColectivoOsm = { ref: string; recorridos: string[] };
