@@ -189,7 +189,8 @@ export async function generarTasacionFinalAction(
       });
     }
 
-    const r = calcularTasacion(t.datos, zona, det, coeficientesDesdeFilas(coefFilas));
+    // El tipo puede haberse cambiado desde el panel: manda el de la tasación.
+    const r = calcularTasacion({ ...t.datos, tipo: t.tipo as typeof t.datos.tipo }, zona, det, coeficientesDesdeFilas(coefFilas));
     det.desgloseFinal = r.desglose;
     det.generadoEn = new Date().toISOString();
     const previo = informeEfectivo(t);
@@ -289,6 +290,11 @@ export async function actualizarTasacionAction(
     }
     if (cambios.notas !== undefined) fila.notas = cambios.notas.slice(0, 4000);
     const admin = (await getSupabaseAdminClient())!;
+    if (cambios.tipo !== undefined) {
+      // También se actualiza el tipo dentro de los datos del pedido, que es el que usa el cálculo.
+      const { data: actual } = await admin.from("tasaciones").select("datos").eq("id", id).maybeSingle();
+      (fila as Record<string, unknown>).datos = { ...((actual?.datos as Record<string, unknown>) ?? {}), tipo: cambios.tipo };
+    }
     const { error } = await admin.from("tasaciones").update(fila).eq("id", id);
     if (error) throw error;
     await registrarActividad(perfil, "actualizar", "tasacion", id, fila);
