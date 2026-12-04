@@ -330,6 +330,18 @@ function PropiedadForm({ propiedad, onDone }: { propiedad?: Propiedad; onDone: (
         />
       </div>
 
+      <div className="sm:col-span-6">
+        <label className={labelClass}>Videos (TikTok o YouTube, un link por línea)</label>
+        <textarea
+          name="videos"
+          rows={2}
+          defaultValue={propiedad?.videos.join("\n")}
+          placeholder="https://www.tiktok.com/@inmobiliaria.denunzio/video/…"
+          className={inputClass}
+        />
+        <p className="mt-1 text-xs text-brand-black/50">Pegá el link del video tal como lo copiás de TikTok o YouTube: se muestra en la ficha de la propiedad.</p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-5 sm:col-span-6">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="publicado" defaultChecked={propiedad?.publicado ?? true} /> Publicada en la web

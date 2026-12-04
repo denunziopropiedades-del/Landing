@@ -1,6 +1,7 @@
 "use server";
 
 import { enviarEtapaCrm } from "@/lib/meta-capi";
+import { normalizarUrlVideo } from "@/lib/videos";
 import { normalizarLinkMaps } from "@/lib/geo";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -76,30 +77,6 @@ async function contextoLead(admin: AdminClient, leadId: string): Promise<Record<
     ...(data.manzana ? { manzana: data.manzana } : {}),
     ...(lotes.length > 0 ? { lote: lotes.join(", ") } : {}),
   };
-}
-
-// Convierte un link normal de YouTube o TikTok al formato "embed" que hace falta para
-// mostrarlo en un iframe dentro de la galería. Si no es de ninguno de los dos, lo deja igual.
-async function normalizarUrlVideo(url: string): Promise<string> {
-  const yt = url.match(
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
-  );
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
-
-  let urlTiktok = url;
-  if (/vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t\//.test(url)) {
-    // Los links cortos que copia la app de TikTok redirigen a la URL completa con el ID del video.
-    try {
-      const res = await fetch(url, { redirect: "follow" });
-      urlTiktok = res.url;
-    } catch {
-      // Si falla la resolución del link corto, seguimos con la URL original.
-    }
-  }
-  const tk = urlTiktok.match(/tiktok\.com\/@[\w.-]+\/video\/(\d+)/);
-  if (tk) return `https://www.tiktok.com/embed/v2/${tk[1]}`;
-
-  return url;
 }
 
 function slugify(texto: string) {

@@ -1,6 +1,7 @@
 "use server";
 
 import { normalizarLinkMaps } from "@/lib/geo";
+import { normalizarUrlVideo } from "@/lib/videos";
 import { revalidatePath } from "next/cache";
 import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase/server";
 import { requireRole, AdminActionError } from "@/lib/admin/auth";
@@ -79,6 +80,14 @@ export async function upsertPropiedadAction(_prev: ActionResult | null, fd: Form
       .split("\n")
       .map((f) => f.trim())
       .filter((f) => /^https?:\/\//.test(f));
+    const videos = await Promise.all(
+      str(fd, "videos")
+        .split("\n")
+        .map((v) => v.trim())
+        .filter((v) => /^https?:\/\//.test(v))
+        .slice(0, 10)
+        .map((v) => normalizarUrlVideo(v))
+    );
     const etiquetas = str(fd, "etiquetas")
       .split(",")
       .map((e) => e.trim())
@@ -115,6 +124,7 @@ export async function upsertPropiedadAction(_prev: ActionResult | null, fd: Form
       luz: rural ? (str(fd, "luz") === "si" ? true : str(fd, "luz") === "no" ? false : null) : null,
       etiquetas,
       fotos,
+      videos,
       destacado: fd.get("destacado") === "on",
       publicado: fd.get("publicado") === "on",
       vendido: fd.get("vendido") === "on",
