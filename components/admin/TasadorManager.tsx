@@ -439,6 +439,9 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
           <a href={`/api/admin/tasador/${t.id}/pdf`} target="_blank" rel="noopener noreferrer" className={`${boton} border border-black/15 text-brand-black/80`}>
             <FileText className="h-4 w-4" /> Ver PDF (último guardado)
           </a>
+          <a href={`/api/admin/tasador/${t.id}/ficha?descargar=1`} className={`${boton} border border-brand-green-700 text-brand-green-700`}>
+            <FileText className="h-4 w-4" /> Descargar PDF para interesados
+          </a>
           <button type="button" disabled={pendiente} onClick={aprobar} className={`${boton} bg-brand-green-700 text-white`}>
             Aprobar y generar link
           </button>
