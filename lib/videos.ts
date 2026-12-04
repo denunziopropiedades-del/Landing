@@ -24,3 +24,6 @@ export async function normalizarUrlVideo(url: string): Promise<string> {
 
 /** Los videos de TikTok son verticales (9:16); los de YouTube, horizontales (16:9). */
 export const esVideoVertical = (url: string) => url.includes("tiktok.com");
+
+/** Video subido al Cloudinary propio (archivo .mp4/.mov): se muestra con <video> y se puede subir a YouTube. */
+export const esVideoArchivo = (url: string) => /res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(url);

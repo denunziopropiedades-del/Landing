@@ -2,17 +2,19 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, BadgeCheck, Copy, Eye, EyeOff, Loader2, Pencil, Plus, Star, Trash2, UploadCloud, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BadgeCheck, Copy, Eye, EyeOff, Film, Loader2, Pencil, Plus, Star, Trash2, UploadCloud, X, Clapperboard } from "lucide-react";
 import {
   duplicarPropiedadAction,
   eliminarPropiedadAction,
   marcarVendidaAction,
+  publicarEnYoutubeAction,
   publicarPropiedadAction,
   upsertPropiedadAction,
 } from "@/lib/admin/propiedades-actions";
 import { isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary-client";
 import { BARRIOS, esRural, labelVendido, formatearPrecio, labelTipo, SITUACIONES, TIPOS, TIPOS_SIN_AMBIENTES, ubicacionTexto, type Propiedad } from "@/lib/propiedades-base";
 import { ZONAS } from "@/lib/zonas";
+import { esVideoArchivo } from "@/lib/videos";
 import EditorTexto from "@/components/admin/EditorTexto";
 
 const inputClass = "w-full rounded-lg border border-black/10 px-3 py-2 text-sm focus:border-brand-green-600 focus:outline-none";
@@ -25,6 +27,21 @@ function PropiedadForm({ propiedad, onDone }: { propiedad?: Propiedad; onDone: (
   const [fotos, setFotos] = useState<string[]>(propiedad?.fotos ?? []);
   const [subiendo, setSubiendo] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [videos, setVideos] = useState((propiedad?.videos ?? []).join("\n"));
+  const [subiendoVideo, setSubiendoVideo] = useState(false);
+  const videoRef = useRef<HTMLInputElement>(null);
+  const subirVideo = async (file: File) => {
+    if (file.size > 100 * 1024 * 1024) return alert("El video pesa más de 100 MB. Exportalo en 1080p o más corto.");
+    setSubiendoVideo(true);
+    try {
+      const url = await uploadToCloudinary(file);
+      setVideos((v) => (v.trim() ? `${v.trim()}\n${url}` : url));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "No se pudo subir el video.");
+    } finally {
+      setSubiendoVideo(false);
+    }
+  };
   const rural = esRural(tipo);
   const cloudinaryListo = isCloudinaryConfigured();
 
@@ -335,11 +352,28 @@ function PropiedadForm({ propiedad, onDone }: { propiedad?: Propiedad; onDone: (
         <textarea
           name="videos"
           rows={2}
-          defaultValue={propiedad?.videos.join("\n")}
+          value={videos}
+          onChange={(e) => setVideos(e.target.value)}
           placeholder="https://www.tiktok.com/@inmobiliaria.denunzio/video/…"
           className={inputClass}
         />
-        <p className="mt-1 text-xs text-brand-black/50">Pegá el link del video tal como lo copiás de TikTok o YouTube: se muestra en la ficha de la propiedad.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {cloudinaryListo && (
+            <button
+              type="button"
+              onClick={() => videoRef.current?.click()}
+              disabled={subiendoVideo}
+              className="inline-flex items-center gap-2 rounded-full border border-black/15 px-4 py-2 text-xs font-bold text-brand-black hover:bg-black/5"
+            >
+              {subiendoVideo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Film className="h-4 w-4" />}
+              {subiendoVideo ? "Subiendo video…" : "Subir video (archivo)"}
+            </button>
+          )}
+          <input ref={videoRef} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && subirVideo(e.target.files[0])} />
+          <p className="text-xs text-brand-black/50">
+            Pegá links de TikTok o YouTube, o subí el archivo del video (hasta 100 MB). Con el archivo subido se puede publicar en YouTube.
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-5 sm:col-span-6">
@@ -484,6 +518,22 @@ export default function PropiedadesManager({ propiedades, error }: { propiedades
                 >
                   <Copy className="h-4 w-4" />
                 </button>
+                {p.videos.some(esVideoArchivo) && (
+                  <button
+                    type="button"
+                    title={p.youtubeEnviadoEn ? `Enviado a YouTube el ${new Date(p.youtubeEnviadoEn).toLocaleDateString("es-AR")}. Volver a subir` : "Publicar el video en YouTube"}
+                    onClick={() =>
+                      (!p.youtubeEnviadoEn || confirm("Este video ya se mandó a YouTube. ¿Subirlo otra vez?")) &&
+                      startTransition(async () => {
+                        const r = await publicarEnYoutubeAction(p.id);
+                        alert(r.ok ? "Listo: el video se está subiendo a tu canal de YouTube (tarda unos minutos)." : r.error);
+                      })
+                    }
+                    className={`rounded-lg p-2 hover:bg-red-50 ${p.youtubeEnviadoEn ? "text-red-300" : "text-red-600"}`}
+                  >
+                    <Clapperboard className="h-4 w-4" />
+                  </button>
+                )}
                 <button type="button" title="Editar" onClick={() => setEditando(p.id)} className="rounded-lg p-2 text-brand-black/60 hover:bg-black/5">
                   <Pencil className="h-4 w-4" />
                 </button>
