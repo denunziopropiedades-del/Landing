@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, FileSignature, FileText, Loader2, MessageCircle, Pencil, Plus, Save, Search, Trash2 } from "lucide-react";
@@ -168,6 +168,13 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
   const [comparables, setComparables] = useState<{ descripcion: string; fuente: string; precio: string; superficie: string }[]>(
     inicial.comparables.map((c) => ({ descripcion: c.descripcion, fuente: c.fuente, precio: String(c.precio), superficie: String(c.superficie) }))
   );
+  // Al generar la tasación final el servidor recalcula los valores: se muestran los nuevos.
+  useEffect(() => {
+    setMinimo(String(inicial.minimo));
+    setCentral(String(inicial.central));
+    setMaximo(String(inicial.maximo));
+    setPublicacion(String(inicial.publicacion));
+  }, [inicial.minimo, inicial.central, inicial.maximo, inicial.publicacion]);
   const [link, setLink] = useState<string | null>(t.informeToken && t.informeAprobadoEn ? `${typeof window !== "undefined" ? window.location.origin : ""}/tasador/informe/${t.informeToken}` : null);
 
   const unidad = t.resultado.unidad ?? "m²";
