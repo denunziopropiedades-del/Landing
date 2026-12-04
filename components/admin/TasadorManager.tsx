@@ -439,6 +439,25 @@ function Detalle({ t, puedeEliminar }: { t: Fila; puedeEliminar: boolean }) {
           <a href={`/api/admin/tasador/${t.id}/pdf`} target="_blank" rel="noopener noreferrer" className={`${boton} border border-black/15 text-brand-black/80`}>
             <FileText className="h-4 w-4" /> Ver PDF (último guardado)
           </a>
+          <a href={`/api/admin/tasador/${t.id}/ficha?descargar=1`} className={`${boton} border border-brand-green-700 text-brand-green-700`}>
+            <FileText className="h-4 w-4" /> Descargar PDF para interesados
+          </a>
+          <a href={`/api/admin/tasador/${t.id}/ficha-link?ir=1`} target="_blank" rel="noopener noreferrer" className={`${boton} border border-brand-green-700 text-brand-green-700`}>
+            <FileText className="h-4 w-4" /> Ver informe en la web
+          </a>
+          <button
+            type="button"
+            onClick={() =>
+              fetch(`/api/admin/tasador/${t.id}/ficha-link`)
+                .then((r) => r.json())
+                .then((d: { url?: string }) => (d.url ? navigator.clipboard?.writeText(d.url) : Promise.reject()))
+                .then(() => setAviso("Link para interesados copiado."))
+                .catch(() => setAviso("No se pudo copiar el link."))
+            }
+            className={`${boton} border border-black/15 text-brand-black/80`}
+          >
+            <Copy className="h-4 w-4" /> Copiar link para interesados
+          </button>
           <button type="button" disabled={pendiente} onClick={aprobar} className={`${boton} bg-brand-green-700 text-white`}>
             Aprobar y generar link
           </button>

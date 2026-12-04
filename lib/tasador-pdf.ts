@@ -243,3 +243,204 @@ export async function generarPdfTasacion(t: Tasacion): Promise<Buffer> {
 
   return aBuffer(doc);
 }
+
+/** Imagen de mapa (calle o satelital) centrada en el inmueble. Google Static Maps si hay clave; si no, Esri. Devuelve null si falla. */
+async function imagenMapa(lat: number, lng: number, tipo: "calle" | "satelite"): Promise<Buffer | null> {
+  const bajar = async (url: string) => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) return null;
+      const b = Buffer.from(await r.arrayBuffer());
+      return b.length > 2000 ? b : null;
+    } catch {
+      return null;
+    }
+  };
+  const key = process.env.GOOGLE_MAPS_API_KEY;
+  if (key) {
+    const zoom = tipo === "satelite" ? 17 : 15;
+    const g = await bajar(
+      `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${zoom}&size=480x340&scale=2&maptype=${tipo === "satelite" ? "satellite" : "roadmap"}&language=es&region=ar&key=${key}`
+    );
+    if (g) return g;
+  }
+  // Respaldo sin clave: servicio de exportación de Esri (ArcGIS Online).
+  const mitadAncho = tipo === "satelite" ? 320 : 1300; // metros
+  const mitadAlto = mitadAncho * (340 / 480);
+  const dLng = mitadAncho / (111320 * Math.cos((lat * Math.PI) / 180));
+  const dLat = mitadAlto / 110540;
+  const servicio = tipo === "satelite" ? "World_Imagery" : "World_Street_Map";
+  return bajar(
+    `https://server.arcgisonline.com/ArcGIS/rest/services/${servicio}/MapServer/export?bbox=${lng - dLng},${lat - dLat},${lng + dLng},${lat + dLat}&bboxSR=4326&imageSR=3857&size=960,680&format=jpg&f=image`
+  );
+}
+
+/** Pin de ubicación dibujado en (x, y) = punta del pin. */
+function dibujarPin(doc: PDFKit.PDFDocument, x: number, y: number) {
+  doc.save();
+  doc.circle(x, y, 2.2).fillOpacity(0.35).fill("#000000");
+  doc.fillOpacity(1);
+  doc
+    .moveTo(x, y)
+    .bezierCurveTo(x - 4, y - 9, x - 10, y - 13, x - 10, y - 20)
+    .bezierCurveTo(x - 10, y - 26, x - 5.5, y - 30, x, y - 30)
+    .bezierCurveTo(x + 5.5, y - 30, x + 10, y - 26, x + 10, y - 20)
+    .bezierCurveTo(x + 10, y - 13, x + 4, y - 9, x, y)
+    .fillAndStroke("#d93025", "#ffffff");
+  doc.circle(x, y - 20, 3.6).fill("#ffffff");
+  doc.restore();
+}
+
+/**
+ * Ficha de venta en PDF para enviar a interesados (compradores).
+ * Muestra el inmueble, sus características, el entorno y el precio de venta.
+ * Incluye mapa de calles y vista satelital con pin cuando la tasación tiene coordenadas.
+ * No incluye datos del propietario, rango de valores, comparables ni honorarios.
+ */
+export async function generarPdfFichaVenta(t: Tasacion): Promise<Buffer> {
+  const PDFDocument = (await import("pdfkit")).default;
+  const inf = informeEfectivo(t);
+  const inmueble = descripcionInmueble(t);
+  const fecha = fechaAr(new Date().toISOString());
+  const zona = [t.localidad, nombrePartido(t.partido)].filter(Boolean).join(", ");
+  const lat = t.detalles?.lat;
+  const lng = t.detalles?.lng;
+  const conCoords = lat != null && lng != null;
+  const [mapaCalle, mapaSatelite] = conCoords
+    ? await Promise.all([imagenMapa(lat, lng, "calle"), imagenMapa(lat, lng, "satelite")])
+    : [null, null];
+  const doc = new PDFDocument({
+    size: "A4",
+    margin: 50,
+    info: { Title: `En venta – ${inmueble}`, Author: INSTITUCION.nombre, Subject: "Ficha de venta" },
+  });
+
+  const espacio = (alto: number) => {
+    if (doc.y + alto > PIE) {
+      doc.addPage();
+      doc.y = 50;
+    }
+  };
+  const seccion = (titulo: string) => {
+    espacio(60);
+    doc.moveDown(0.7);
+    doc.fontSize(11).fillColor(AZUL).font("Helvetica-Bold").text(titulo.toUpperCase(), 50, doc.y, { characterSpacing: 0.5 });
+    doc.moveTo(50, doc.y + 2).lineTo(545, doc.y + 2).strokeColor("#dddddd").lineWidth(0.8).stroke();
+    doc.moveDown(0.5);
+  };
+  const fila = (etiqueta: string, valor: string, negrita = false) => {
+    espacio(30);
+    const y = doc.y;
+    doc.fontSize(10.5).fillColor(GRIS).font("Helvetica").text(etiqueta, 50, y, { width: 170 });
+    const alto1 = doc.y - y;
+    doc.fillColor(TEXTO).font(negrita ? "Helvetica-Bold" : "Helvetica").text(valor || "—", 225, y, { width: 320 });
+    doc.y = y + Math.max(alto1, doc.y - y) + 4;
+    doc.x = 50;
+  };
+  const parrafo = (texto: string, tamano = 10.5) => {
+    espacio(40);
+    doc.fontSize(tamano).fillColor(TEXTO).font("Helvetica").text(texto, 50, doc.y, { width: ANCHO, align: "justify", lineGap: 2 });
+    doc.moveDown(0.5);
+  };
+
+  // Encabezado institucional
+  doc.rect(0, 0, 595.28, 92).fill(AZUL);
+  doc.fillColor(VERDE).font("Helvetica-Bold").fontSize(8.5).text("DE NUNZIO", 50, 26, { characterSpacing: 2 });
+  doc.fillColor("#ffffff").fontSize(17).text("NEGOCIOS INMOBILIARIOS", 50, 38);
+  doc
+    .fillColor("#c9d2e3")
+    .font("Helvetica")
+    .fontSize(8.5)
+    .text(`${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula}`, 50, 60)
+    .text(`WhatsApp: ${INSTITUCION.whatsapp.join(" / ")} · matulotes.app`, 50, 72);
+  doc.y = 116;
+  doc.x = 50;
+
+  doc.fillColor(GRIS).font("Helvetica-Bold").fontSize(9).text("EN VENTA", 50, doc.y, { characterSpacing: 1.5 });
+  doc.fillColor(AZUL).font("Helvetica-Bold").fontSize(19).text(inmueble, 50, doc.y + 2, { width: ANCHO });
+  if (zona) doc.fillColor(GRIS).font("Helvetica").fontSize(11).text(zona, 50, doc.y + 2, { width: ANCHO });
+  doc.moveDown(0.8);
+
+  // Precio de venta destacado
+  espacio(90);
+  const yCaja = doc.y;
+  doc.roundedRect(50, yCaja, ANCHO, 74, 8).fill(AZUL);
+  doc.fillColor("#c9d2e3").font("Helvetica").fontSize(8.5).text("PRECIO DE VENTA", 50, yCaja + 16, { width: ANCHO, align: "center", characterSpacing: 1.5 });
+  doc.fillColor(VERDE).font("Helvetica-Bold").fontSize(26).text(usd(inf.publicacion), 50, yCaja + 32, { width: ANCHO, align: "center" });
+  doc.y = yCaja + 86;
+  doc.x = 50;
+  if (t.resultado.superficie > 0)
+    fila("Valor por unidad", `${usd(Math.round(inf.publicacion / t.resultado.superficie))} por ${t.resultado.unidad}`);
+
+  seccion("Características");
+  fila("Tipo", labelOpcion(TIPOS_TASADOR, t.tipo));
+  for (const c of caracteristicas(t)) fila(c.etiqueta, c.valor);
+  if (t.detalles?.notas) parrafo(t.detalles.notas);
+
+  if (conCoords) {
+    seccion("Ubicación");
+    if (t.direccion) fila("Dirección", t.direccion);
+    if (mapaCalle || mapaSatelite) {
+      espacio(205);
+      const yMapa = doc.y;
+      const ancho = 240;
+      const alto = 170;
+      const mapas: { img: Buffer | null; titulo: string; x: number }[] = [
+        { img: mapaCalle, titulo: "Mapa de calles", x: 50 },
+        { img: mapaSatelite, titulo: "Vista satelital", x: 305 },
+      ];
+      for (const m of mapas) {
+        if (!m.img) continue;
+        try {
+          doc.save();
+          doc.roundedRect(m.x, yMapa, ancho, alto, 6).clip();
+          doc.image(m.img, m.x, yMapa, { width: ancho, height: alto });
+          doc.restore();
+          doc.roundedRect(m.x, yMapa, ancho, alto, 6).strokeColor("#cccccc").lineWidth(0.6).stroke();
+          dibujarPin(doc, m.x + ancho / 2, yMapa + alto / 2);
+          doc.fontSize(8.5).fillColor(GRIS).font("Helvetica").text(m.titulo, m.x, yMapa + alto + 5, { width: ancho, align: "center" });
+        } catch {
+          /* imagen inválida: se omite */
+        }
+      }
+      doc.y = yMapa + alto + 22;
+      doc.x = 50;
+    }
+    const link = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    doc.fontSize(10).fillColor(AZUL).font("Helvetica-Bold").text("Ver ubicación en Google Maps", 50, doc.y, { link, underline: true });
+    doc.moveDown(0.3);
+  }
+
+  const puntos = t.detalles?.puntos ?? [];
+  if (puntos.length) {
+    seccion("Accesos y puntos de interés");
+    const grupos = [...new Set(puntos.map((p) => p.grupo ?? "Otros"))];
+    for (const g of grupos) {
+      espacio(40);
+      doc.fontSize(10).fillColor(VERDE).font("Helvetica-Bold").text(g, 50, doc.y);
+      doc.moveDown(0.15);
+      for (const p of puntos.filter((x) => (x.grupo ?? "Otros") === g).slice(0, 8)) {
+        espacio(18);
+        const y = doc.y;
+        doc.fontSize(9.5).fillColor(TEXTO).font("Helvetica").text(`${p.nombre} (${p.categoria})`, 58, y, { width: 380 });
+        const alto = doc.y - y;
+        doc.fillColor(GRIS).text(formatoDistancia(p.distancia), 445, y, { width: 100, align: "right" });
+        doc.y = y + Math.max(alto, 12) + 2;
+        doc.x = 50;
+      }
+      doc.moveDown(0.3);
+    }
+    parrafo(`Distancias aproximadas en línea recta. Fuente: ${fuentesDe(puntos)}.`, 8.5);
+  }
+
+  seccion("Consultas y visitas");
+  parrafo(
+    `Para coordinar una visita o recibir más información, escribinos por WhatsApp al ${INSTITUCION.whatsapp.join(" / ")}. Seguinos en Instagram, Facebook y TikTok (@inmobiliaria.denunzio) para ver nuevas oportunidades. ${INSTITUCION.leyenda}`
+  );
+  parrafo(
+    `Precio expresado en dólares estadounidenses, sujeto a modificación sin previo aviso y a la disponibilidad del inmueble. La información es orientativa y no constituye oferta vinculante; las medidas y la documentación se confirman al momento de la operación. Ficha emitida el ${fecha}.`,
+    8.5
+  );
+
+  return aBuffer(doc);
+}
