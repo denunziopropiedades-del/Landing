@@ -53,6 +53,8 @@ export type Propiedad = {
   luz: boolean | null;
   etiquetas: string[];
   fotos: string[];
+  /** Videos de TikTok o YouTube (URL de embed). */
+  videos: string[];
   publicado: boolean;
   destacado: boolean;
   /** Vendida (o alquilada): sigue publicada con el cartel rojo. */
@@ -116,6 +118,7 @@ export function mapPropiedad(p: Record<string, unknown>): Propiedad {
     luz: p.luz === null || p.luz === undefined ? null : Boolean(p.luz),
     etiquetas: (p.etiquetas as string[]) ?? [],
     fotos: (p.fotos as string[]) ?? [],
+    videos: (p.videos as string[]) ?? [],
     publicado: Boolean(p.publicado),
     destacado: Boolean(p.destacado),
     vendido: Boolean(p.vendido),
