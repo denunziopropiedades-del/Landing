@@ -205,6 +205,14 @@ export async function generarFacturaPdf(f: Factura, config: ConfigArca): Promise
 
   // ---------- Pie ----------
   const H = 841.89;
+  // Leyenda obligatoria en la Provincia de Buenos Aires (Ley 13.987 y Res. 386/2026: Línea 148), legible y destacada.
+  const yLeyenda = H - 30 - 30;
+  doc.rect(M, yLeyenda, ancho, 22).lineWidth(0.8).stroke(NEGRO);
+  doc
+    .font("Helvetica-Bold")
+    .fontSize(10)
+    .fillColor(NEGRO)
+    .text("Orientación al Consumidor Provincia de Buenos Aires 148", M, yLeyenda + 6.5, { width: ancho, align: "center", lineBreak: false });
   doc.rect(0, H - 30, W, 30).fill(NEGRO);
   doc.font("Helvetica").fontSize(8).fillColor("#B4B2A9").text(config.web, M, H - 19, { lineBreak: false });
   doc.text(config.telefonos, M, H - 19, { width: ancho, align: "right" });
