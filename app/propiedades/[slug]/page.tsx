@@ -115,6 +115,21 @@ export default async function PropiedadPage({ params }: { params: Promise<Params
             <Galeria fotos={p.fotos} titulo={p.titulo} />
           </div>
 
+          {p.videos.length > 0 && (
+            <div className="mt-4">
+              <div className="flex flex-wrap gap-4">
+                {p.videos.map((v) => (
+                  <div
+                    key={v}
+                    className={`overflow-hidden rounded-2xl border border-black/5 bg-black shadow-sm ${esVideoVertical(v) ? "aspect-[9/16] w-full max-w-[340px]" : "aspect-video w-full"}`}
+                  >
+                    <iframe src={v} title={`Video de ${p.titulo}`} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-brand-black px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
               {labelTipo(p.tipo)} · {p.operacion === "venta" ? "Venta" : rural ? "Arrendamiento" : "Alquiler"}
@@ -200,22 +215,6 @@ export default async function PropiedadPage({ params }: { params: Promise<Params
               ) : (
                 <p className="mt-2 whitespace-pre-line leading-relaxed text-brand-black/75">{p.descripcion}</p>
               )}
-            </div>
-          )}
-
-          {p.videos.length > 0 && (
-            <div className="mt-8">
-              <h2 className="font-display text-xl font-bold text-brand-black">Videos</h2>
-              <div className="mt-3 flex flex-wrap gap-4">
-                {p.videos.map((v) => (
-                  <div
-                    key={v}
-                    className={`overflow-hidden rounded-2xl border border-black/5 bg-black shadow-sm ${esVideoVertical(v) ? "aspect-[9/16] w-full max-w-[340px]" : "aspect-video w-full"}`}
-                  >
-                    <iframe src={v} title={`Video de ${p.titulo}`} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
-                  </div>
-                ))}
-              </div>
             </div>
           )}
 
