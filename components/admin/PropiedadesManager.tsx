@@ -526,7 +526,7 @@ export default function PropiedadesManager({ propiedades, error }: { propiedades
                       (!p.youtubeEnviadoEn || confirm("Este video ya se mandó a YouTube. ¿Subirlo otra vez?")) &&
                       startTransition(async () => {
                         const r = await publicarEnYoutubeAction(p.id);
-                        alert(r.ok ? "Listo: el video se está subiendo a tu canal de YouTube (tarda unos minutos)." : r.error);
+                        alert(r.ok ? "Listo: el video queda en cola y se sube a tu canal de YouTube en los próximos 15 minutos." : r.error);
                       })
                     }
                     className={`rounded-lg p-2 hover:bg-red-50 ${p.youtubeEnviadoEn ? "text-red-300" : "text-red-600"}`}

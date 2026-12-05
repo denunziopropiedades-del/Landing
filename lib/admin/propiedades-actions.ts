@@ -228,45 +228,17 @@ export async function eliminarPropiedadAction(id: string): Promise<ActionResult>
   }
 }
 
-/** Manda el video (archivo subido al panel) de una propiedad a Zapier, que lo publica en el canal de YouTube. */
+/** Pide publicar en YouTube el video (archivo subido al panel) de una propiedad: queda en el feed
+ * /api/youtube/feed, que Zapier revisa y sube al canal. */
 export async function publicarEnYoutubeAction(id: string): Promise<ActionResult> {
   try {
     const actor = await requireRole("administrador", "supervisor");
-    const hook = process.env.ZAPIER_YOUTUBE_WEBHOOK;
-    if (!hook) throw new AdminActionError("Falta activar la conexión con YouTube (ZAPIER_YOUTUBE_WEBHOOK).");
     const admin = (await getSupabaseAdminClient())!;
-    const { data: p, error } = await admin.from("propiedades").select("*").eq("id", id).single();
+    const { data: p, error } = await admin.from("propiedades").select("videos, publicado").eq("id", id).single();
     if (error || !p) throw new Error(error ? errorDb(error.message) : "No se encontró la propiedad.");
     const video = ((p.videos as string[]) ?? []).find(esVideoArchivo);
     if (!video) throw new AdminActionError("Subí primero el archivo del video en la propiedad (botón «Subir video»). Los links de TikTok no se pueden pasar a YouTube.");
-
-    const texto = String(p.descripcion ?? "")
-      .replace(/<br\s*\/?>(?!\n)/gi, "\n")
-      .replace(/<\/(p|li|h3)>/gi, "\n")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-    const url = `https://matulotes.app/propiedades/${p.slug}`;
-    const descripcion = [
-      texto.slice(0, 3800),
-      "",
-      `📍 Ficha completa, fotos y ubicación: ${url}`,
-      "📲 WhatsApp: 11-2742-4512",
-      "Seguinos en TikTok: @inmobiliaria.denunzio",
-      "",
-      "DE NUNZIO NEGOCIOS INMOBILIARIOS · Martillero Público y Corredor Inmobiliario Mat. 7886",
-    ].join("\n");
-    const tags = ["inmobiliaria", "propiedades", "zona sur", String(p.tipo ?? ""), String(p.localidad ?? ""), "De Nunzio"].filter(Boolean).join(",");
-
-    const res = await fetch(hook, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ video_url: video, titulo: String(p.titulo).slice(0, 100), descripcion, tags, propiedad_id: id }),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) throw new AdminActionError(`Zapier respondió ${res.status}. Probá de nuevo en un rato.`);
+    if (!p.publicado) throw new AdminActionError("Publicá la propiedad en la web antes de subir el video a YouTube (la descripción lleva el link a la ficha).");
     await admin.from("propiedades").update({ youtube_enviado_en: new Date().toISOString() }).eq("id", id);
     await registrarActividad(actor, "subir_youtube", "propiedad", id, { video });
     revalidatePath("/admin/propiedades");
