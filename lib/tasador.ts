@@ -248,7 +248,7 @@ export const detallesSchema = z.object({
   localLargo: medida,
   /** Otras superficies (vivienda, depósito, patio…) con sus medidas. */
   otrasSup: z
-    .array(z.object({ nombre: z.string().trim().max(60).optional(), uso: z.string().max(20), ancho: medida, largo: medida, m2: z.number().min(0).max(100_000).optional() }))
+    .array(z.object({ nombre: z.string().trim().max(60).optional(), uso: z.string().max(20), estado: z.string().max(20).optional(), ancho: medida, largo: medida, m2: z.number().min(0).max(100_000).optional() }))
     .max(15)
     .optional(),
   lat: z.number().min(-90).max(90).optional(),
@@ -584,11 +584,13 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
       const uso = USOS_SUPERFICIE.find((u) => u.value === o.uso) ?? USOS_SUPERFICIE[2];
       const m2 = m2DeSuperficie(o);
       const base = uso.base === "casa" ? zona.casa_m2 : zona.local_m2;
-      const importe = m2 * base * uso.factor * (uso.edificada ? fe : 1);
+      // Cada construcción puede tener su propio estado (ej. locales a refaccionar y casa al fondo en buen estado).
+      const feItem = o.estado ? factorDe(ESTADOS_CONSERVACION, o.estado) : fe;
+      const importe = m2 * base * uso.factor * (uso.edificada ? feItem : 1);
       const medidas = Number(o.ancho) > 0 && Number(o.largo) > 0 && !(Number(o.m2) > 0) ? ` (${o.ancho} × ${o.largo} m)` : "";
       desglose.push({
         concepto: o.nombre?.trim() || uso.label,
-        detalle: `${uso.label}: ${m2.toLocaleString("es-AR")} m²${medidas} × USD ${base}/m² de ${uso.base === "casa" ? "casa" : "local"}${uso.factor !== 1 ? ` al ${Math.round(uso.factor * 100)}%` : ""}`,
+        detalle: `${uso.label}: ${m2.toLocaleString("es-AR")} m²${medidas} × USD ${base}/m² de ${uso.base === "casa" ? "casa" : "local"}${uso.factor !== 1 ? ` al ${Math.round(uso.factor * 100)}%` : ""}${o.estado && uso.edificada ? ` · estado ${labelOpcion(ESTADOS_CONSERVACION, o.estado).toLowerCase()} (${pct(feItem)})` : ""}`,
         importe: Math.round(importe),
       });
       suma += importe;
@@ -599,6 +601,11 @@ export function calcularTasacion(d: CaracteristicasTasador, zona: ValoresZona, d
   if (g === "lote") {
     superficie = Number(d.supTerreno ?? 0);
     total = terreno(superficie, true);
+    // Construcciones existentes en el terreno (locales al frente, casa al fondo, depósito…), cada una con su valor.
+    if ((det?.otrasSup ?? []).some((o) => m2DeSuperficie(o) > 0)) {
+      margenPct = 15;
+      total += otrasSuperficies(1);
+    }
     total *= ajuste("Documentación", labelOpcion(ESCRITURAS, d.escritura ?? "escritura"), factorDe(ESCRITURAS, d.escritura ?? "escritura"));
   } else if (g === "casa") {
     const fe = factorDe(ESTADOS_CONSERVACION, d.estado ?? "muy-bueno");
@@ -784,7 +791,11 @@ export function caracteristicas(t: Pick<Tasacion, "tipo" | "datos"> & { detalles
     f.push({ etiqueta: "Medidas del local", valor: `${t.detalles.localAncho} m de frente × ${t.detalles.localLargo} m de fondo (${n(Math.round(t.detalles.localAncho * t.detalles.localLargo * 100) / 100)} m²)` });
   for (const o of t.detalles?.otrasSup ?? []) {
     const m2 = m2DeSuperficie(o);
-    if (m2 > 0) f.push({ etiqueta: o.nombre?.trim() || labelOpcion(USOS_SUPERFICIE, o.uso), valor: `${n(m2)} m²${Number(o.ancho) > 0 && Number(o.largo) > 0 ? ` (${o.ancho} × ${o.largo} m)` : ""}` });
+    if (m2 > 0)
+      f.push({
+        etiqueta: o.nombre?.trim() || labelOpcion(USOS_SUPERFICIE, o.uso),
+        valor: `${n(m2)} m²${Number(o.ancho) > 0 && Number(o.largo) > 0 ? ` (${o.ancho} × ${o.largo} m)` : ""}${o.nombre?.trim() ? ` · ${labelOpcion(USOS_SUPERFICIE, o.uso).toLowerCase()}` : ""}${o.estado ? ` · estado ${labelOpcion(ESTADOS_CONSERVACION, o.estado).toLowerCase()}` : ""}`,
+      });
   }
   if (d.entorno && g !== "depto" && g !== "campo" && g !== "comercial") f.push({ etiqueta: "Ubicación", valor: labelOpcion(ENTORNOS, d.entorno) });
   if (d.estado && conEdificacion(g)) f.push({ etiqueta: "Estado", valor: labelOpcion(ESTADOS_CONSERVACION, d.estado) });

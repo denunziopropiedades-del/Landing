@@ -7,6 +7,7 @@ import {
   CALIDADES,
   CALLES,
   COCHERAS,
+  ESTADOS_CONSERVACION,
   FACHADAS,
   GRUPOS_COEF,
   MEJORAS_DETALLE,
@@ -200,21 +201,31 @@ export function FichaDetalles({
         </>
       )}
 
-      {conConstruccion && (
+      {(conConstruccion || g === "lote") && (
         <>
           <p className="mt-4 text-xs font-bold uppercase text-brand-black/50">
-            {g === "comercial" ? "Otras superficies (otro local, vivienda, depósito, patio…)" : "Otras construcciones (local comercial, depósito, otra vivienda…)"}
+            {g === "comercial"
+              ? "Otras superficies (otro local, vivienda, depósito, patio…)"
+              : g === "lote"
+                ? "Construcciones en el terreno (local 1, local 2, casa al fondo, depósito…)"
+                : "Otras construcciones (local comercial, depósito, otra vivienda…)"}
           </p>
+          {g === "lote" && (
+            <p className="mt-1 text-xs text-brand-black/50">
+              El terreno se valúa por sus m² y se le suma cada construcción. Ponele nombre a cada una (ej. «Local 1», «Local 2», «Casa al fondo – acceso por pasillo de 1 m»).
+            </p>
+          )}
           <div className="mt-2 space-y-2">
             {(d.otrasSup ?? []).map((o, i) => {
               const cambiar = (c: Partial<typeof o>) => set("otrasSup", (d.otrasSup ?? []).map((x, k) => (k === i ? { ...x, ...c } : x)));
               return (
-                <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-black/10 p-2 sm:grid-cols-6">
+                <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-black/10 p-2 sm:grid-cols-7">
                   <label className={`${campo} col-span-2`}>
                     Nombre
                     <input value={o.nombre ?? ""} onChange={(e) => cambiar({ nombre: e.target.value })} maxLength={60} placeholder="Ej. Vivienda al fondo" className={`${input} mt-1`} />
                   </label>
                   <Selector label="Uso" valor={o.uso} opciones={USOS_SUPERFICIE} onChange={(v) => cambiar({ uso: v ?? "deposito" })} />
+                  <Selector label="Estado" valor={o.estado} opciones={ESTADOS_CONSERVACION} onChange={(v) => cambiar({ estado: v })} />
                   <Numero label="Ancho (m)" valor={o.ancho} onChange={(v) => cambiar({ ancho: v, m2: undefined })} decimal />
                   <Numero label="Largo (m)" valor={o.largo} onChange={(v) => cambiar({ largo: v, m2: undefined })} decimal />
                   <div className="flex items-end gap-2">
@@ -228,10 +239,13 @@ export function FichaDetalles({
             })}
             <button
               type="button"
-              onClick={() => set("otrasSup", [...(d.otrasSup ?? []), { uso: "vivienda" }])}
+              onClick={() => {
+                const n = (d.otrasSup ?? []).length;
+                set("otrasSup", [...(d.otrasSup ?? []), g === "lote" ? { uso: n < 2 ? "local" : "vivienda", nombre: n < 2 ? `Local ${n + 1}` : "Casa al fondo" } : { uso: "vivienda" }]);
+              }}
               className="rounded-full border border-black/15 px-4 py-2 text-xs font-bold text-brand-black hover:bg-black/5"
             >
-              + Agregar superficie
+              {g === "lote" ? "+ Agregar construcción" : "+ Agregar superficie"}
             </button>
             <p className="text-xs text-brand-black/50">
               Local u oficina al 100% del valor de local · vivienda al 100% del valor de casa · depósito al 50% del local · semicubierto al 35% y patio al 10% del valor de casa.
