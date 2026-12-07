@@ -634,7 +634,7 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
               <div className="border-t border-black/5 px-4 pt-4">
                 <p className="text-xs font-medium text-brand-black/50">
                   Cuotas del cliente {monedaPlan === "ARS" ? "(en pesos)" : "(en dólares)"}
-                  {honorario ? " — importe de la DESARROLLADORA (yo solo cobro mis honorarios)" : ""}
+                  {honorario ? ` — importe de la DESARROLLADORA${cliente.desarrolladora ? ` ${cliente.desarrolladora.toUpperCase()}` : ""} (yo solo cobro mis honorarios)` : ""}
                 </p>
                 <div className="mt-1.5 grid grid-cols-3 gap-3 text-xs">
                   <div className="rounded-xl bg-brand-black/[0.03] p-3">
