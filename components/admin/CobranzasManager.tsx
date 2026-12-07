@@ -535,7 +535,12 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
                 {pagadas}/{cuotas.length} cuotas pagadas
                 {proximaPendiente ? ` · próx. vence ${formatearFecha(proximaPendiente.vencimiento)}` : ""}
               </p>
-            ) : (
+            ) : null}
+            {cuotas.length > 0 && honorario ? (
+              <p className="text-xs font-semibold text-brand-green-700">
+                Mis honorarios: {fmtMoneda(honorario.monto * pagadas, honorario.moneda)} de {fmtMoneda(honorario.monto * cuotas.length, honorario.moneda)}
+              </p>
+            ) : cuotas.length > 0 ? null : (
               <p className="text-xs font-medium text-amber-600">Seña abonada — faltan generar las cuotas</p>
             )}
             {enMora > 0 && (
@@ -600,6 +605,7 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
               <div className="border-t border-black/5 px-4 pt-4">
                 <p className="text-xs font-medium text-brand-black/50">
                   Cuotas del cliente {monedaPlan === "ARS" ? "(en pesos)" : "(en dólares)"}
+                  {honorario ? " — importe de la DESARROLLADORA (yo solo cobro mis honorarios)" : ""}
                 </p>
                 <div className="mt-1.5 grid grid-cols-3 gap-3 text-xs">
                   <div className="rounded-xl bg-brand-black/[0.03] p-3">
@@ -607,17 +613,17 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
                     <p className="mt-0.5 font-display text-base font-bold text-brand-black">{fmtMoneda(total, monedaPlan)}</p>
                     <p className="text-[11px] text-brand-black/40">{cuotas.length} cuotas</p>
                   </div>
-                  <div className="rounded-xl bg-brand-green-700/5 p-3">
-                    <p className="text-brand-black/50">Ya cobrado</p>
-                    <p className="mt-0.5 font-display text-base font-bold text-brand-green-700">{fmtMoneda(totalCobrado, monedaPlan)}</p>
+                  <div className={`rounded-xl p-3 ${honorario ? "bg-brand-black/[0.03]" : "bg-brand-green-700/5"}`}>
+                    <p className="text-brand-black/50">{honorario ? "Cliente ya pagó" : "Ya cobrado"}</p>
+                    <p className={`mt-0.5 font-display text-base font-bold ${honorario ? "text-brand-black" : "text-brand-green-700"}`}>{fmtMoneda(totalCobrado, monedaPlan)}</p>
                     <p className="text-[11px] text-brand-black/40">
                       {pagadas} cuotas pagas
                       {pesosRecibidos > 0 ? ` · ${formatArs(pesosRecibidos)} recibidos en pesos` : ""}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-amber-500/5 p-3">
-                    <p className="text-brand-black/50">Me falta cobrar</p>
-                    <p className="mt-0.5 font-display text-base font-bold text-amber-700">{fmtMoneda(falta, monedaPlan)}</p>
+                  <div className={`rounded-xl p-3 ${honorario ? "bg-brand-black/[0.03]" : "bg-amber-500/5"}`}>
+                    <p className="text-brand-black/50">{honorario ? "Al cliente le falta pagar" : "Me falta cobrar"}</p>
+                    <p className={`mt-0.5 font-display text-base font-bold ${honorario ? "text-brand-black" : "text-amber-700"}`}>{fmtMoneda(falta, monedaPlan)}</p>
                     <p className="text-[11px] text-brand-black/40">{pendientes.length} cuotas pendientes</p>
                   </div>
                 </div>
@@ -646,6 +652,8 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
           )}
 
           {honorario && cuotas.length > 0 && (
+            <>
+            <p className="px-4 pb-1 text-xs font-semibold text-brand-green-700">💰 MI INGRESO (honorarios de cobranza)</p>
             <div className="grid grid-cols-3 gap-3 px-4 pb-4 text-xs">
               <div className="rounded-xl bg-brand-black/[0.03] p-3">
                 <p className="text-brand-black/50">Mis honorarios totales</p>
@@ -667,6 +675,7 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
                 <p className="text-[11px] text-brand-black/40">{cuotas.length - pagadas} cuotas pendientes</p>
               </div>
             </div>
+            </>
           )}
 
           <MarcarPorBloque cliente={cliente} />
@@ -730,9 +739,12 @@ export default function CobranzasManager({ clientes }: { clientes: ClienteCobran
 
   const resumen = useMemo(() => {
     // Totales separados por moneda (planes en dólares y planes en pesos).
-    const financiado = cuotasTodas.map((c) => ({ monto: c.montoUsd, moneda: monedaDe(c) }));
-    const cobrado = cuotasTodas.filter((c) => c.pagada).map((c) => ({ monto: montoCobrado(c), moneda: monedaDe(c) }));
-    const pendiente = cuotasTodas.filter((c) => !c.pagada).map((c) => ({ monto: c.montoUsd, moneda: monedaDe(c) }));
+    // Las cuotas de clientes con honorario de cobranza son de la desarrolladora: no cuentan como plata mía.
+    const propias = new Set(clientes.filter((cl) => !cl.honorarioCobranza).flatMap((cl) => cl.cuotas.map((cu) => cu.id)));
+    const cuotasPropias = cuotasTodas.filter((c) => propias.has(c.id));
+    const financiado = cuotasPropias.map((c) => ({ monto: c.montoUsd, moneda: monedaDe(c) }));
+    const cobrado = cuotasPropias.filter((c) => c.pagada).map((c) => ({ monto: montoCobrado(c), moneda: monedaDe(c) }));
+    const pendiente = cuotasPropias.filter((c) => !c.pagada).map((c) => ({ monto: c.montoUsd, moneda: monedaDe(c) }));
     const enMora = cuotasTodas.filter((c) => c.diasMora > 0);
     const mes = mesActual();
     const vencenEsteMes = cuotasTodas.filter((c) => c.vencimiento.slice(0, 7) === mes);
@@ -773,9 +785,9 @@ export default function CobranzasManager({ clientes }: { clientes: ClienteCobran
   }, [clientes, soloMora, soloPendientesDeCuotas]);
 
   const tarjetas = [
-    { label: "Total financiado", valor: resumen.totalFinanciado },
-    { label: "Total cobrado", valor: resumen.totalCobrado, destacado: true },
-    { label: "Total pendiente", valor: resumen.totalPendiente },
+    { label: "Financiado propio", valor: resumen.totalFinanciado },
+    { label: "Cobrado propio", valor: resumen.totalCobrado, destacado: true },
+    { label: "Pendiente propio", valor: resumen.totalPendiente },
   ];
 
   return (
