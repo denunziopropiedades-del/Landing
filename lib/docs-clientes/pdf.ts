@@ -33,6 +33,10 @@ const LIMITE = PAG_ALTO - 70; // hasta dónde puede llegar el contenido (deja lu
 
 type Doc = PDFKit.PDFDocument;
 
+/** Segunda pasada: márgenes y espacios más ajustados para que firma y sello entren en la misma hoja. */
+let COMPACTO = false;
+let HOJA_FIRMA = 0;
+
 function aBuffer(doc: Doc): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -121,7 +125,7 @@ function encabezado(doc: Doc, d: DocEmitido) {
   centrado(doc, titulo, 152, "Times-Bold", 15, AZUL, 2.5);
   centrado(doc, `N.º ${d.numero}  ·  Emitido el ${fechaLarga(d.emitidoEn)}`, 174, "Times-Roman", 10, GRIS);
   doc.x = IZQ;
-  doc.y = 202;
+  doc.y = COMPACTO ? 192 : 202;
 }
 
 function titulo(doc: Doc, texto: string) {
@@ -130,7 +134,7 @@ function titulo(doc: Doc, texto: string) {
   doc.font("Times-Bold").fontSize(11).fillColor(AZUL).text(texto.toUpperCase(), IZQ, y, { characterSpacing: 1.5, lineBreak: false });
   doc.moveTo(IZQ, y + 16).lineTo(DER, y + 16).lineWidth(0.6).strokeColor(DORADO).stroke();
   doc.x = IZQ;
-  doc.y = y + 24;
+  doc.y = y + (COMPACTO ? 21 : 24);
 }
 
 function fila(doc: Doc, etiqueta: string, valor: string, negrita = true) {
@@ -147,7 +151,7 @@ function fila(doc: Doc, etiqueta: string, valor: string, negrita = true) {
 }
 
 function finTabla(doc: Doc) {
-  doc.y += 10;
+  doc.y += COMPACTO ? 6 : 10;
 }
 
 function parrafos(doc: Doc, texto: string, ordinales: boolean) {
@@ -157,17 +161,18 @@ function parrafos(doc: Doc, texto: string, ordinales: boolean) {
     .filter(Boolean);
   lista.forEach((p, i) => {
     const prefijo = ordinales ? `${ORDINALES[i] ?? String(i + 1)}. ` : "";
-    doc.font("Times-Roman").fontSize(9.6);
-    asegurarEspacio(doc, doc.heightOfString(prefijo + p, { width: ANCHO, lineGap: 3 }) + 4);
+    const gap = COMPACTO ? 1.6 : 3;
+    doc.font("Times-Roman").fontSize(COMPACTO ? 9.2 : 9.6);
+    asegurarEspacio(doc, doc.heightOfString(prefijo + p, { width: ANCHO, lineGap: gap }) + 4);
     const y = doc.y;
     if (prefijo) {
-      doc.font("Times-Bold").fillColor(AZUL).text(prefijo, IZQ, y, { continued: true, width: ANCHO, align: "justify", lineGap: 3 });
-      doc.font("Times-Roman").fillColor(TEXTO).text(p, { width: ANCHO, align: "justify", lineGap: 3 });
+      doc.font("Times-Bold").fillColor(AZUL).text(prefijo, IZQ, y, { continued: true, width: ANCHO, align: "justify", lineGap: gap });
+      doc.font("Times-Roman").fillColor(TEXTO).text(p, { width: ANCHO, align: "justify", lineGap: gap });
     } else {
-      doc.font("Times-Roman").fillColor(TEXTO).text(p, IZQ, y, { width: ANCHO, align: "justify", lineGap: 3 });
+      doc.font("Times-Roman").fillColor(TEXTO).text(p, IZQ, y, { width: ANCHO, align: "justify", lineGap: gap });
     }
     doc.x = IZQ;
-    doc.y += 4;
+    doc.y += COMPACTO ? 2 : 4;
   });
 }
 
@@ -189,7 +194,7 @@ function recuadroImporte(doc: Doc, importe: number, moneda: "USD" | "ARS") {
     .fillColor(AZUL)
     .text(montoEnLetras(importe, moneda), IZQ + 165, y + 9, { width: ANCHO - 175, height: 32, ellipsis: true });
   doc.x = IZQ;
-  doc.y = y + 66;
+  doc.y = y + (COMPACTO ? 58 : 66);
 }
 
 /**
@@ -284,8 +289,10 @@ function constanciaFirma(doc: Doc, d: DocEmitido, f: FirmaCliente, nombreFirmant
 const FIRMA_MARTILLERO = Buffer.from(FIRMA_MARTILLERO_PNG_B64, "base64");
 
 function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: FirmaCliente | null) {
-  asegurarEspacio(doc, 118);
-  doc.y += 70;
+  // el bloque (sello + firmas + leyendas) ocupa unos 110 pt: se exige lugar completo para que no quede partido entre hojas
+  const sep = COMPACTO ? 66 : 72;
+  asegurarEspacio(doc, sep + 44);
+  doc.y += sep;
   const y = doc.y;
   if (izquierda && firmaCliente) {
     // Firma manuscrita del cliente estampada sobre su línea de firma.
@@ -313,8 +320,9 @@ function firmas(doc: Doc, izquierda: string, derecha: string, firmaCliente?: Fir
   }
   doc.text(derecha, 350, y + 5, { width: 175, align: "center" });
   sello(doc, CENTRO, y - 18);
+  HOJA_FIRMA = doc.bufferedPageRange().count;
   doc.x = IZQ;
-  doc.y = y + 40;
+  doc.y = y + (COMPACTO ? 34 : 40);
 }
 
 function pies(doc: Doc) {
@@ -332,7 +340,19 @@ function pies(doc: Doc) {
 
 /** Genera el PDF definitivo de una reserva o certificado, con QR de verificación. */
 export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCliente | null): Promise<Buffer> {
+  // Primero con la medida normal; si la firma y el sello no quedan en la primera hoja se prueba más
+  // ajustado (menos espacio entre bloques) y se elige la versión donde terminan en la hoja más temprana.
+  const normal = await generarPdfPasada(d, firmaCliente, false);
+  if (normal.hojaFirma <= 1) return normal.buffer;
+  const compacto = await generarPdfPasada(d, firmaCliente, true);
+  return compacto.hojaFirma < normal.hojaFirma ? compacto.buffer : normal.buffer;
+}
+
+async function generarPdfPasada(d: DocEmitido, firmaCliente: FirmaCliente | null | undefined, compacto: boolean): Promise<{ buffer: Buffer; hojaFirma: number }> {
   const PDFDocument = (await import("pdfkit")).default;
+  // el armado de la hoja es síncrono hasta el QR: la bandera no se cruza con otra generación
+  COMPACTO = compacto;
+  HOJA_FIRMA = 0;
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 60, bottom: PAG_ALTO - LIMITE, left: IZQ, right: PAG_ANCHO - DER },
@@ -417,6 +437,8 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
     firmas(doc, "", firmaInmobiliaria);
   }
 
+  const hojaFirmaLocal = HOJA_FIRMA || doc.bufferedPageRange().count; // se toma antes del await para no cruzarse con otra generación
+
   // Verificación con QR, al pie de la última página
   const url = `${sitio()}/verificar/${d.codigoVerificacion}`;
   const qr = await QRCode.toBuffer(url, { type: "png", errorCorrectionLevel: "M", margin: 1, width: 260, color: { dark: AZUL, light: "#ffffff" } });
@@ -439,7 +461,7 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
   doc.font("Times-Italic").fontSize(8.5).fillColor(GRIS).text(nota, xt, yQr + 45, { width: ANCHO - 76 });
 
   pies(doc);
-  return aBuffer(doc);
+  return { buffer: await aBuffer(doc), hojaFirma: hojaFirmaLocal };
 }
 
 /* ───────── Formularios en blanco (para completar a mano en el campo) ───────── */
