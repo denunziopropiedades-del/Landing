@@ -1,6 +1,6 @@
 "use server";
 
-import { quitarSenaDeLead, volcarSenaEnLead } from "@/lib/docs-clientes/sena-lead";
+import { asegurarLeadDeReserva, quitarSenaDeLead, volcarSenaEnLead } from "@/lib/docs-clientes/sena-lead";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
@@ -666,6 +666,60 @@ export async function anularDocAction(id: string, motivo: string): Promise<R> {
     await a.from("doc_links").update({ revocado_en: ahora }).eq("documento_id", id).is("revocado_en", null);
     await registrarEvento(a, id, "anulado", { motivo: t(motivo, 500) }, perfil.email);
     await registrarActividad(perfil, "anular", "documento_cliente", id, { numero: doc.numero, motivo });
+    refrescar();
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Reserva o autorización firmada a mano (impresa): se sube la foto o el PDF del papel firmado
+ * y el documento queda como ACEPTADO, con los mismos efectos que la aceptación online.
+ */
+export async function marcarFirmadoPapelAction(id: string, form: FormData): Promise<R> {
+  try {
+    const { perfil, a } = await contexto();
+    const doc = await cargarDoc(a, id);
+    if (doc.tipo !== "reserva" && doc.tipo !== "autorizacion_venta") throw new AdminActionError("Solo reservas y autorizaciones se firman.");
+    if (doc.estado === "anulado") throw new AdminActionError("El documento está anulado.");
+    const archivo = form.get("archivo");
+    if (!(archivo instanceof File) || archivo.size === 0) throw new AdminActionError("Adjuntá la foto o el PDF del documento firmado.");
+    if (archivo.size > 15 * 1024 * 1024) throw new AdminActionError("El archivo es muy pesado (máximo 15 MB).");
+    const tipo = archivo.type || "application/octet-stream";
+    if (!/^image\/|^application\/pdf$/.test(tipo)) throw new AdminActionError("Subí una foto (JPG/PNG) o un PDF.");
+    const ext = tipo === "application/pdf" ? "pdf" : (archivo.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const ruta = `${doc.tipo}/${doc.numero}-firmado-papel-${Date.now()}.${ext}`;
+    const { error: eUp } = await a.storage.from(BUCKET).upload(ruta, Buffer.from(await archivo.arrayBuffer()), { contentType: tipo, upsert: true });
+    if (eUp) throw new AdminActionError("No se pudo subir el archivo: " + eUp.message);
+
+    const ahora = new Date().toISOString();
+    const yaAceptado = doc.estado === "aceptado";
+    await a
+      .from("doc_emitidos")
+      .update({ estado: "aceptado", escaneo_path: ruta, firmado_papel_en: ahora })
+      .eq("id", id);
+    await registrarEvento(a, id, "firmado_papel", { ruta, archivo: archivo.name }, perfil.email);
+    await registrarActividad(perfil, "actualizar", "documento_cliente", id, { numero: doc.numero, firmadoEnPapel: true });
+
+    if (!yaAceptado && doc.tipo === "autorizacion_venta") {
+      const tasacionId = (doc.datos as { tasacionId?: string | null }).tasacionId;
+      if (tasacionId) await a.from("tasaciones").update({ estado: "autorizada" }).eq("id", tasacionId);
+    }
+    if (!yaAceptado && doc.tipo === "reserva") {
+      const leadId = await asegurarLeadDeReserva(a, doc, "papel");
+      if (leadId) {
+        await registrarEvento(a, id, "cliente_en_crm", { leadId, nuevo: !doc.leadId }, "sistema");
+        if (doc.pagoEstado === "abonado" && !doc.leadId) {
+          await volcarSenaEnLead(a, { ...doc, leadId }, {
+            importe: doc.pagoMonto,
+            medio: (["mercadopago", "transferencia", "efectivo"].includes(doc.pagoMedio ?? "") ? doc.pagoMedio : "transferencia") as "mercadopago" | "transferencia" | "efectivo",
+            numeroOperacion: doc.pagoMpId ?? null,
+          });
+        }
+      }
+      revalidatePath("/admin/crm");
+    }
     refrescar();
     return { ok: true };
   } catch (err) {

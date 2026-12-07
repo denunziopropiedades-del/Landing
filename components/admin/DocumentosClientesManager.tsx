@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   anularDocAction,
+  marcarFirmadoPapelAction,
   emitirLibreDeudaAction,
   emitirReservaAction,
   enviarEmailDocAction,
@@ -273,6 +274,34 @@ function Emitidos({
                   <a href={`/api/admin/documentos-clientes/${d.id}/pdf`} target="_blank" rel="noopener noreferrer" className={`${btn} bg-black/5`}>
                     Ver PDF
                   </a>
+                  {d.escaneoPath && (
+                    <a href={`/api/admin/documentos-clientes/${d.id}/escaneo`} target="_blank" rel="noopener noreferrer" className={`${btn} bg-emerald-50 text-emerald-800`}>
+                      Ver copia firmada en papel
+                    </a>
+                  )}
+                  {activo && (d.tipo === "reserva" || d.tipo === "autorizacion_venta") && (
+                    <label className={`${btn} cursor-pointer border border-emerald-300 text-emerald-800`} title="Subí la foto o el PDF de la hoja firmada a mano">
+                      {d.escaneoPath ? "Reemplazar copia firmada" : "✍️ Firmado en papel: subir foto"}
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        capture="environment"
+                        hidden
+                        disabled={pendiente}
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!f) return;
+                          if (!d.escaneoPath && !confirm(`¿Marcar ${d.numero} como FIRMADO EN PAPEL por ${d.clienteNombre}? Queda como aceptado${d.tipo === "reserva" ? " y el cliente pasa al CRM como Reservado" : ""}.`)) return;
+                          const archivo = f.type.startsWith("image/") ? await achicarImagen(f) : f;
+                          if (archivo.size > 3.8 * 1024 * 1024) return setError("El PDF pesa más de 4 MB. Escanealo con menos calidad o sacale una foto.");
+                          const fd = new FormData();
+                          fd.append("archivo", archivo);
+                          correr(() => marcarFirmadoPapelAction(d.id, fd), () => `${d.numero}: copia firmada guardada.`);
+                        }}
+                      />
+                    </label>
+                  )}
                   {activo && (
                     <>
                       <button
@@ -839,4 +868,20 @@ function LibreDeuda({
       </section>
     </div>
   );
+}
+
+/** Achica una foto a 2000 px y JPEG para que suba rápido y liviana. */
+async function achicarImagen(f: File): Promise<File> {
+  try {
+    const bmp = await createImageBitmap(f);
+    const esc = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * esc);
+    c.height = Math.round(bmp.height * esc);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.82));
+    return blob ? new File([blob], f.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+  } catch {
+    return f;
+  }
 }

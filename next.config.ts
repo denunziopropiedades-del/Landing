@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Fotos de reservas firmadas en papel (se comprimen en el navegador; los PDF escaneados pueden pesar más).
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   images: {
     // El contenido (galería, testimonios) lo cargan admins de confianza desde
     // el panel y puede venir de cualquier host (Cloudinary, Unsplash, etc.).
