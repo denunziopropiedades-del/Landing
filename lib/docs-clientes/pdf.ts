@@ -444,7 +444,7 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
 
 /* ───────── Formularios en blanco (para completar a mano en el campo) ───────── */
 
-function lineaBlanca(doc: Doc, etiqueta: string, alto = 24) {
+function lineaBlanca(doc: Doc, etiqueta: string, alto = 20) {
   asegurarEspacio(doc, alto);
   const y = doc.y;
   doc.font("Times-Roman").fontSize(10).fillColor(GRIS).text(etiqueta, IZQ, y + alto - 16, { width: 160, lineBreak: false });
@@ -454,8 +454,8 @@ function lineaBlanca(doc: Doc, etiqueta: string, alto = 24) {
 }
 
 function casillas(doc: Doc, etiqueta: string, opciones: string[]) {
-  asegurarEspacio(doc, 24);
-  const y = doc.y + 8;
+  asegurarEspacio(doc, 20);
+  const y = doc.y + 6;
   doc.font("Times-Roman").fontSize(10).fillColor(GRIS).text(etiqueta, IZQ, y, { width: 160, lineBreak: false });
   let x = IZQ + 160;
   for (const o of opciones) {
@@ -464,7 +464,7 @@ function casillas(doc: Doc, etiqueta: string, opciones: string[]) {
     x += 26 + doc.widthOfString(o);
   }
   doc.x = IZQ;
-  doc.y = y + 16;
+  doc.y = y + 14;
 }
 
 /**
@@ -497,7 +497,7 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
     lineaBlanca(doc, "Domicilio");
     lineaBlanca(doc, "Teléfono");
     lineaBlanca(doc, "Email");
-    doc.y += 8;
+    doc.y += 2;
     titulo(doc, "Operación");
     lineaBlanca(doc, "Inmueble / lote");
     lineaBlanca(doc, "Valor de venta");
@@ -506,9 +506,9 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
     casillas(doc, "Moneda", ["Dólares", "Pesos"]);
     casillas(doc, "Medio de pago", ["Efectivo", "Transferencia", "Mercado Pago"]);
     lineaBlanca(doc, "Forma de pago del saldo");
-    lineaBlanca(doc, "Honorarios profesionales", 24);
+    lineaBlanca(doc, "Honorarios profesionales");
     lineaBlanca(doc, "Validez de la reserva hasta");
-    doc.y += 8;
+    doc.y += 2;
     titulo(doc, "Condiciones");
     parrafos(doc, condicionesReserva, true);
     firmasBlancas(doc, "Firma y aclaración del cliente");
@@ -519,7 +519,7 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
     lineaBlanca(doc, "Domicilio");
     lineaBlanca(doc, "Teléfono");
     lineaBlanca(doc, "Email");
-    doc.y += 8;
+    doc.y += 2;
     titulo(doc, "Inmueble y condiciones");
     lineaBlanca(doc, "Inmueble (dirección / partida)");
     lineaBlanca(doc, "Precio de venta");
@@ -527,7 +527,7 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
     casillas(doc, "Modalidad", ["Exclusiva", "Sin exclusividad"]);
     lineaBlanca(doc, "Plazo (días corridos)");
     lineaBlanca(doc, "Honorarios (% parte vendedora)");
-    doc.y += 8;
+    doc.y += 2;
     titulo(doc, "Cláusulas");
     const cl = clausulasAutorizacion({ exclusiva: true, plazoDias: 0, honorariosPct: 0 })
       .replace(/con carácter exclusivo/, "con o sin exclusividad, según lo marcado en este documento")
@@ -543,8 +543,8 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
 }
 
 function firmasBlancas(doc: Doc, izquierda: string) {
-  asegurarEspacio(doc, 110);
-  doc.y += 70;
+  asegurarEspacio(doc, 80);
+  doc.y += 50;
   const y = doc.y;
   doc.lineWidth(0.6).strokeColor(GRIS);
   doc.moveTo(80, y).lineTo(235, y).stroke();

@@ -536,7 +536,7 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
     .select(
       `id, nombre, apellido, email, telefono, manzana, plan_financiacion,
        importe_cobrado, numero_transaccion, medio_pago_sena, pago_confirmado_en,
-       proyectos(nombre),
+       proyectos(nombre, desarrolladora),
        lead_lotes(lotes(id, manzana, numero, superficie_m2, nombre)),
        cuotas(id, numero, monto_usd, vencimiento, pagada, pagado_en, monto_pagado_usd, medio_pago)`
     )
@@ -623,6 +623,7 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
         email: l.email,
         telefono: l.telefono,
         proyectoNombre: (l.proyectos as unknown as { nombre: string } | null)?.nombre,
+        desarrolladora: (l.proyectos as unknown as { desarrolladora?: string | null } | null)?.desarrolladora ?? null,
         manzana: l.manzana ?? undefined,
         lotes,
         planFinanciacion: (l.plan_financiacion as PlanFinanciacionFijo | null) ?? null,

@@ -328,6 +328,8 @@ export type ClienteCobranzas = {
   email: string;
   telefono: string;
   proyectoNombre?: string;
+  /** Empresa dueña del loteo (las cuotas son de ella; yo cobro honorarios). */
+  desarrolladora?: string | null;
   manzana?: string;
   lotes: LoteDeLead[];
   planFinanciacion: PlanFinanciacionFijo | null;
