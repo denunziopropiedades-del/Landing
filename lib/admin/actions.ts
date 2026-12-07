@@ -2714,6 +2714,62 @@ async function sincronizarTotalCuotas(admin: AdminClient, leadId: string) {
   }
 }
 
+/**
+ * Anula la operación de un cliente que no va a seguir: borra las cuotas que no pagó
+ * (las pagadas quedan como historial), libera sus lotes y lo pasa a "Descartado".
+ * Sale de Cobranzas pero su ficha queda en el CRM con el motivo.
+ */
+export async function anularOperacionAction(leadId: string, motivo: string): Promise<ActionResult> {
+  try {
+    const actor = await requireRole("administrador", "supervisor");
+    const admin = (await getSupabaseAdminClient())!;
+    const motivoLimpio = (motivo ?? "").trim().slice(0, 500);
+    if (!motivoLimpio) return { ok: false, error: "Escribí el motivo de la anulación." };
+
+    const { data: lead, error: e1 } = await admin
+      .from("leads")
+      .select("id, lote_id, lead_lotes(lote_id)")
+      .eq("id", leadId)
+      .maybeSingle();
+    if (e1) throw new Error(e1.message);
+    if (!lead) return { ok: false, error: "No se encontró el cliente." };
+
+    const { data: borradas, error: e2 } = await admin.from("cuotas").delete().eq("lead_id", leadId).eq("pagada", false).select("id");
+    if (e2) throw new Error(e2.message);
+    const { count: pagadas } = await admin.from("cuotas").select("id", { count: "exact", head: true }).eq("lead_id", leadId);
+
+    const loteIds = [
+      ...((lead.lead_lotes ?? []) as unknown as { lote_id: string }[]).map((x) => x.lote_id),
+      ...(lead.lote_id ? [lead.lote_id as string] : []),
+    ];
+    if (loteIds.length) {
+      await admin.from("lotes").update({ estado: "disponible" }).in("id", loteIds).in("estado", ["reservado", "vendido"]);
+    }
+
+    const ahora = new Date().toISOString();
+    const { error: e3 } = await admin
+      .from("leads")
+      .update({ estado: "descartado", operacion_anulada_en: ahora, operacion_anulada_motivo: motivoLimpio, actualizado_en: ahora })
+      .eq("id", leadId);
+    if (e3) throw new Error(e3.message);
+
+    await registrarActividad(actor, "actualizar", "lead", leadId, {
+      ...(await contextoLead(admin, leadId)),
+      operacionAnulada: true,
+      motivo: motivoLimpio,
+      cuotasBorradas: borradas?.length ?? 0,
+      cuotasPagadasQuedan: pagadas ?? 0,
+      lotesLiberados: loteIds.length,
+    });
+    revalidatePath("/admin/cobranzas");
+    revalidatePath("/admin/crm");
+    revalidatePath("/admin/lotes");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
 /** Cambia el monto y/o el vencimiento de una cuota todavía no pagada. */
 export async function editarCuotaAction(cuotaId: string, monto: string, vencimiento: string): Promise<ActionResult> {
   try {

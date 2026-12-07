@@ -540,7 +540,8 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
        lead_lotes(lotes(id, manzana, numero, superficie_m2, nombre)),
        cuotas(id, numero, monto_usd, vencimiento, pagada, pagado_en, monto_pagado_usd, medio_pago)`
     )
-    .eq("forma_pago", "financiado");
+    .eq("forma_pago", "financiado")
+    .is("operacion_anulada_en", null);
   if (error || !data) return [];
 
   // Pagos en pesos de cuotas en dólares (consulta aparte: si no se corrió

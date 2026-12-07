@@ -93,10 +93,10 @@ const montoTxt = (v: number | null | undefined, moneda: "USD" | "ARS") =>
  * Deja la reserva vinculada a esa ficha (así la seña, Cobranzas y los pagarés quedan sincronizados).
  * Devuelve el id de la ficha, o null si no se pudo.
  */
-export async function asegurarLeadDeReserva(a: SupabaseClient, doc: DocEmitido, motivo: "aceptada" | "pagada"): Promise<string | null> {
+export async function asegurarLeadDeReserva(a: SupabaseClient, doc: DocEmitido, motivo: "aceptada" | "pagada" | "papel"): Promise<string | null> {
   const r = doc.datos as DatosReserva;
   const nota = [
-    `✅ Reserva ${doc.numero} ${motivo === "aceptada" ? "ACEPTADA online por el cliente" : "PAGADA"} el ${fechaHoraAr()}.`,
+    `✅ Reserva ${doc.numero} ${motivo === "aceptada" ? "ACEPTADA online por el cliente" : motivo === "papel" ? "FIRMADA EN PAPEL por el cliente" : "PAGADA"} el ${fechaHoraAr()}.`,
     `Inmueble: ${r.inmueble}`,
     r.valorVenta ? `Valor de venta: ${montoTxt(r.valorVenta, r.monedaVenta)}` : null,
     `Reserva: ${montoTxt(r.importeReserva, r.monedaReserva)}`,

@@ -8,6 +8,7 @@ import {
   desmarcarCuotaPagadaAction,
   editarCuotaAction,
   eliminarCuotaAction,
+  anularOperacionAction,
   guardarHonorarioCobranzaAction,
   guardarFacturarHonorarioAction,
   marcarCuotaPagadaAction,
@@ -588,6 +589,8 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
             </div>
           </div>
 
+          <AnularOperacion leadId={cliente.leadId} nombre={nombreCompleto} pagadas={pagadas} pendientes={cuotas.length - pagadas} />
+
           {cuotas.length > 0 && (() => {
             const total = cuotas.reduce((acc, c) => acc + c.montoUsd, 0);
             const pendientes = cuotas.filter((c) => !c.pagada);
@@ -900,6 +903,35 @@ function LinkPortalCliente({ cliente, pagadas }: { cliente: ClienteCobranzas; pa
       <a href={link} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1 font-semibold text-brand-green-700 underline">
         Ver
       </a>
+    </div>
+  );
+}
+
+/** Anula la operación de un cliente que no sigue: borra cuotas pendientes, libera el lote y lo saca de Cobranzas. */
+function AnularOperacion({ leadId, nombre, pagadas, pendientes }: { leadId: string; nombre: string; pagadas: number; pendientes: number }) {
+  const [pend, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const anular = () => {
+    const motivo = window.prompt(
+      `¿Anular la operación de ${nombre}?\n\n` +
+        `• Se borran las ${pendientes} cuota(s) sin pagar.\n` +
+        (pagadas ? `• Las ${pagadas} cuota(s) pagadas quedan guardadas como historial.\n` : "") +
+        `• El lote vuelve a quedar disponible.\n• El cliente pasa a "Descartado" y sale de Cobranzas.\n\nEscribí el motivo:`
+    );
+    if (motivo === null) return;
+    if (!motivo.trim()) return setError("Escribí el motivo para poder anular.");
+    start(async () => {
+      setError(null);
+      const r = await anularOperacionAction(leadId, motivo);
+      if (!r.ok) setError(r.error ?? "No se pudo anular.");
+    });
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-2">
+      {error && <span className="text-xs text-red-600">{error}</span>}
+      <button type="button" disabled={pend} onClick={anular} className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60">
+        {pend ? "Anulando…" : "Anular operación (no sigue)"}
+      </button>
     </div>
   );
 }

@@ -75,6 +75,9 @@ export type DocEmitido = {
   pdfPath: string | null;
   /** PDF con la firma manuscrita del cliente estampada (después de aceptar). */
   pdfFirmadoPath?: string | null;
+  /** Foto o PDF del documento firmado a mano (en papel). */
+  escaneoPath?: string | null;
+  firmadoPapelEn?: string | null;
   pdfSha256: string | null;
   emitidoEn: string;
   emitidoPorEmail: string | null;
@@ -109,6 +112,8 @@ export const mapDoc = (r: any): DocEmitido => ({
   venceEn: r.vence_en ?? null,
   pdfPath: r.pdf_path ?? null,
   pdfFirmadoPath: r.pdf_firmado_path ?? null,
+  escaneoPath: r.escaneo_path ?? null,
+  firmadoPapelEn: r.firmado_papel_en ?? null,
   pdfSha256: r.pdf_sha256 ?? null,
   emitidoEn: r.emitido_en,
   emitidoPorEmail: r.emitido_por_email ?? null,
