@@ -5,6 +5,7 @@ import { FileText, MessageCircle, Mail, Plus, Receipt, Send, Settings, Trash2, U
 import {
   crearFacturaManualAction,
   actualizarBorradorAction,
+  consultarPadronAction,
   descartarBorradorAction,
   emitirFacturaAction,
   guardarConfigArcaAction,
@@ -13,6 +14,7 @@ import {
   type DatosPanelArca,
 } from "@/lib/admin/arca-actions";
 import type { Factura, ItemFactura } from "@/lib/arca/facturas";
+import type { PersonaPadron } from "@/lib/arca/padron";
 
 const CONDICIONES: [number, string][] = [
   [5, "Consumidor final"],
@@ -129,6 +131,35 @@ export default function ArcaFacturasManager({
     return { ...formVacio(), ...datosCliente(c) };
   });
   const [verConfig, setVerConfig] = useState(!config.domicilio || !config.iibb);
+  const [padron, setPadron] = useState<{ buscando: boolean; doc: string; opciones: PersonaPadron[]; aviso: string | null }>({
+    buscando: false,
+    doc: "",
+    opciones: [],
+    aviso: null,
+  });
+
+  function aplicarPersona(p: PersonaPadron) {
+    setForm((f) => (f ? { ...f, receptorNombre: p.nombre, receptorDomicilio: p.domicilio ?? f.receptorDomicilio } : f));
+    setPadron((s) => ({ ...s, opciones: [], aviso: `Datos de ARCA: ${p.nombre} · ${p.cuit.replace(/^(\d{2})(\d{8})(\d)$/, "$1-$2-$3")}` }));
+  }
+
+  async function buscarEnPadron(nroCrudo: string, forzar = false) {
+    const nro = nroCrudo.replace(/\D/g, "");
+    if (!(nro.length === 7 || nro.length === 8 || nro.length === 11)) {
+      if (forzar) setPadron((s) => ({ ...s, aviso: "Ingresá un DNI (7 u 8 números) o un CUIT/CUIL (11 números)." }));
+      return;
+    }
+    if (!forzar && nro === padron.doc) return;
+    setPadron({ buscando: true, doc: nro, opciones: [], aviso: null });
+    const res = await consultarPadronAction(nro);
+    if (!res.ok) return setPadron({ buscando: false, doc: nro, opciones: [], aviso: res.error });
+    if (res.personas.length === 0) return setPadron({ buscando: false, doc: nro, opciones: [], aviso: "No figura en el padrón de ARCA: cargá los datos a mano." });
+    if (res.personas.length === 1) {
+      setPadron({ buscando: false, doc: nro, opciones: [], aviso: null });
+      return aplicarPersona(res.personas[0]);
+    }
+    setPadron({ buscando: false, doc: nro, opciones: res.personas, aviso: "Ese DNI tiene más de un CUIT/CUIL: elegí el titular." });
+  }
   const [filtroEstado, setFiltroEstado] = useState("activas");
   const [filtroMoneda, setFiltroMoneda] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -363,9 +394,47 @@ export default function ArcaFacturasManager({
                   disabled={form.receptorDocTipo === 99}
                   value={form.receptorDocNro}
                   placeholder={form.receptorDocTipo === 96 ? "30123456" : "20301234567"}
-                  onChange={(e) => setForm({ ...form, receptorDocNro: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const n = v.replace(/\D/g, "");
+                    // Si pegan un CUIT/CUIL estando en DNI (o al revés), se ajusta el tipo solo.
+                    const tipo = n.length === 11 && form.receptorDocTipo === 96 ? 80 : n.length <= 8 && n.length > 0 && form.receptorDocTipo !== 96 ? 96 : form.receptorDocTipo;
+                    setForm({ ...form, receptorDocNro: v, receptorDocTipo: tipo });
+                  }}
+                  onBlur={(e) => form.receptorDocTipo !== 99 && buscarEnPadron(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      buscarEnPadron((e.target as HTMLInputElement).value, true);
+                    }
+                  }}
                 />
+                <button
+                  type="button"
+                  disabled={form.receptorDocTipo === 99 || padron.buscando}
+                  onClick={() => buscarEnPadron(form.receptorDocNro, true)}
+                  className="shrink-0 rounded-lg border border-brand-black/15 px-3 text-xs font-semibold hover:bg-brand-black/5 disabled:opacity-50"
+                  title="Traer nombre y domicilio desde ARCA"
+                >
+                  {padron.buscando ? "Buscando…" : "Buscar en ARCA"}
+                </button>
               </div>
+              {padron.aviso && <p className="mt-1 text-[11px] text-brand-black/60">{padron.aviso}</p>}
+              {padron.opciones.length > 0 && (
+                <div className="mt-1 flex flex-col gap-1">
+                  {padron.opciones.map((p) => (
+                    <button
+                      key={p.cuit}
+                      type="button"
+                      onClick={() => aplicarPersona(p)}
+                      className="rounded-lg border border-brand-black/15 px-2 py-1 text-left text-xs hover:bg-brand-black/5"
+                    >
+                      <b>{p.nombre}</b> · {p.cuit}
+                      {p.domicilio ? ` · ${p.domicilio}` : ""}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label className={label}>Email (se le envía la factura)</label>

@@ -16,6 +16,7 @@ import {
   type ItemFactura,
 } from "@/lib/arca/facturas";
 import { enviarFacturaPorEmail } from "@/lib/arca/envio";
+import { consultarPadron, type PersonaPadron } from "@/lib/arca/padron";
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -265,6 +266,19 @@ export async function reenviarFacturaEmailAction(id: string): Promise<Resultado>
     const res = await enviarFacturaPorEmail(a, f);
     refrescar();
     return res.ok ? { ok: true } : { ok: false, error: res.error ?? "No se pudo enviar." };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Datos del titular desde el Padrón de ARCA, por DNI o CUIT/CUIL (para autocompletar la factura). */
+export async function consultarPadronAction(documento: string): Promise<Resultado<{ personas: PersonaPadron[] }>> {
+  try {
+    await requireRole("administrador");
+    const a = await admin();
+    const res = await consultarPadron(a, documento);
+    if (!res.ok) return { ok: false, error: res.error };
+    return { ok: true, personas: res.personas };
   } catch (err) {
     return fail(err);
   }

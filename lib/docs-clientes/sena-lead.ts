@@ -58,6 +58,8 @@ export async function volcarSenaEnLead(
     descripcion: "Seña / reserva",
     detalle: `${r.inmueble} · Reserva N° ${doc.numero}`.slice(0, 280),
     medioPago: pago.medio,
+    // Lo cobrado por Mercado Pago se factura solo; lo cargado a mano queda en borrador para revisar.
+    emitirAutomatico: pago.medio === "mercadopago",
   });
   return true;
 }

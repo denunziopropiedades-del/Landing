@@ -330,7 +330,27 @@ export type CobroFacturable = {
   periodoDesde?: string | null;
   periodoHasta?: string | null;
   actor?: string;
+  /** Emite en el momento aunque la emisión automática general esté apagada (cobros de Mercado Pago). */
+  emitirAutomatico?: boolean;
 };
+
+/**
+ * Completa nombre y domicilio del receptor con los datos del Padrón de ARCA (por DNI o CUIT).
+ * Si ARCA no responde o hay más de una persona posible, se dejan los datos tal como vinieron.
+ */
+async function completarConPadron(a: SupabaseClient, r: CobroFacturable["receptor"]): Promise<CobroFacturable["receptor"]> {
+  const doc = (r.cuit ?? "").replace(/\D/g, "") || (r.dni ?? "").replace(/\D/g, "");
+  if (!doc) return r;
+  try {
+    const { consultarPadron } = await import("@/lib/arca/padron");
+    const res = await consultarPadron(a, doc);
+    if (!res.ok || res.personas.length !== 1) return r;
+    const p = res.personas[0];
+    return { ...r, nombre: p.nombre || r.nombre, domicilio: r.domicilio || p.domicilio };
+  } catch {
+    return r;
+  }
+}
 
 export function docDeReceptor(r: { dni?: string | null; cuit?: string | null }) {
   const cuit = (r.cuit ?? "").replace(/\D/g, "");
@@ -342,13 +362,17 @@ export function docDeReceptor(r: { dni?: string | null; cuit?: string | null }) 
 
 /**
  * Registra un cobro para facturar: crea la factura en borrador (una sola vez por cobro)
- * y, si la emisión automática está activada, la emite y la manda por mail.
+ * y, si la emisión automática está activada (o el cobro es de Mercado Pago), la emite y la manda por mail.
  * Nunca lanza: un problema de facturación no debe frenar el registro del pago.
  */
 export async function registrarCobroFacturable(a: SupabaseClient, c: CobroFacturable): Promise<void> {
   try {
     if (!(c.importe > 0)) return;
     const config = await leerConfig(a);
+    // Evita consultar el padrón si este cobro ya tiene su factura (Mercado Pago reenvía avisos).
+    const { data: existente } = await a.from("arca_facturas").select("id").eq("origen_ref", c.origenRef).maybeSingle();
+    if (existente) return;
+    c = { ...c, receptor: await completarConPadron(a, c.receptor) };
     const doc = docDeReceptor(c.receptor);
     const fecha = hoyAr();
     const { data, error } = await a
@@ -384,7 +408,7 @@ export async function registrarCobroFacturable(a: SupabaseClient, c: CobroFactur
       if (!/duplicate key|arca_facturas_origen_ref_key/.test(error.message)) console.error("No se pudo crear la factura en borrador", error);
       return;
     }
-    if (data && config.emisionAutomatica) {
+    if (data && (config.emisionAutomatica || c.emitirAutomatico)) {
       const res = await emitirFactura(a, data.id as string, c.actor ?? "sistema");
       // Las facturas de prueba (homologación) no se mandan solas al cliente.
       if (res.ok && res.factura.entorno === "produccion") {

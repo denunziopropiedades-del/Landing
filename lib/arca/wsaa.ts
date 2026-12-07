@@ -5,7 +5,6 @@ import { desescapar, fault, postSoap, tag } from "@/lib/arca/soap";
 
 export type Ticket = { token: string; sign: string };
 
-const SERVICIO = "wsfe";
 
 function isoAr(d: Date): string {
   // ARCA pide la hora con zona: la armamos en hora argentina (UTC-3, sin horario de verano).
@@ -14,12 +13,12 @@ function isoAr(d: Date): string {
 }
 
 /**
- * Ticket de acceso (token + sign) del WSAA para wsfe. Dura ~12 h: se guarda en la
+ * Ticket de acceso (token + sign) del WSAA para un servicio (wsfe, ws_sr_padron_a13…). Dura ~12 h: se guarda en la
  * tabla arca_tokens para reutilizarlo entre funciones serverless (ARCA no da otro
  * mientras el anterior siga vigente).
  */
-export async function obtenerTicket(a: SupabaseClient, entorno: EntornoArca, cuit: string): Promise<Ticket> {
-  const clave = `${entorno}:${SERVICIO}:${cuit}`;
+export async function obtenerTicket(a: SupabaseClient, entorno: EntornoArca, cuit: string, servicio = "wsfe"): Promise<Ticket> {
+  const clave = `${entorno}:${servicio}:${cuit}`;
   const { data: guardado } = await a.from("arca_tokens").select("token, sign, expira_en").eq("clave", clave).maybeSingle();
   if (guardado && new Date(guardado.expira_en as string).getTime() - Date.now() > 10 * 60 * 1000) {
     return { token: guardado.token as string, sign: guardado.sign as string };
@@ -35,7 +34,7 @@ export async function obtenerTicket(a: SupabaseClient, entorno: EntornoArca, cui
   }
 
   const ahora = new Date();
-  const tra = `<?xml version="1.0" encoding="UTF-8"?><loginTicketRequest version="1.0"><header><uniqueId>${Math.floor(ahora.getTime() / 1000)}</uniqueId><generationTime>${isoAr(new Date(ahora.getTime() - 10 * 60 * 1000))}</generationTime><expirationTime>${isoAr(new Date(ahora.getTime() + 10 * 60 * 1000))}</expirationTime></header><service>${SERVICIO}</service></loginTicketRequest>`;
+  const tra = `<?xml version="1.0" encoding="UTF-8"?><loginTicketRequest version="1.0"><header><uniqueId>${Math.floor(ahora.getTime() / 1000)}</uniqueId><generationTime>${isoAr(new Date(ahora.getTime() - 10 * 60 * 1000))}</generationTime><expirationTime>${isoAr(new Date(ahora.getTime() + 10 * 60 * 1000))}</expirationTime></header><service>${servicio}</service></loginTicketRequest>`;
   const cms = firmarCms(tra, cert, key);
 
   const sobre = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:wsaa="http://wsaa.view.sua.dvadac.desein.afip.gov"><soapenv:Header/><soapenv:Body><wsaa:loginCms><wsaa:in0>${cms}</wsaa:in0></wsaa:loginCms></soapenv:Body></soapenv:Envelope>`;

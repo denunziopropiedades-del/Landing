@@ -127,7 +127,7 @@ export async function POST(request: Request) {
       })
       .eq("id", leadId);
 
-    // Facturación ARCA de la seña pagada por Mercado Pago (borrador o emitida según configuración).
+    // Facturación ARCA de la seña pagada por Mercado Pago: se emite en el momento y se manda por mail.
     {
       const { registrarCobroFacturable } = await import("@/lib/arca/facturas");
       await registrarCobroFacturable(supabase, {
@@ -140,6 +140,7 @@ export async function POST(request: Request) {
         descripcion: "Seña / reserva",
         detalle: `${(lead.proyectos as unknown as { nombre: string } | null)?.nombre ?? ""}${lead.manzana ? ` · Mz. ${lead.manzana}` : ""} · Pago MP ${dataId}`,
         medioPago: "mercadopago",
+        emitirAutomatico: true,
       });
     }
 
