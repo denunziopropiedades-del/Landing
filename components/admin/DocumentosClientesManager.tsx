@@ -129,6 +129,16 @@ export default function DocumentosClientesManager({ datos, condicionesBase }: { 
         ))}
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-black/15 bg-white px-3 py-2 text-xs">
+        <span className="font-semibold text-brand-black/70">🖨️ Modelos en blanco para completar a mano:</span>
+        <a href="/api/admin/documentos-clientes/modelo?tipo=reserva" target="_blank" rel="noopener noreferrer" className="rounded-full bg-black/5 px-3 py-1 font-semibold">
+          Seña / reserva
+        </a>
+        <a href="/api/admin/documentos-clientes/modelo?tipo=autorizacion_venta" target="_blank" rel="noopener noreferrer" className="rounded-full bg-black/5 px-3 py-1 font-semibold">
+          Autorización de venta
+        </a>
+      </div>
+
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {aviso && <p className="whitespace-pre-line break-all rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{aviso}</p>}
 

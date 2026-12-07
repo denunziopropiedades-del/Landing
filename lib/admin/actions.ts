@@ -5,7 +5,7 @@ import { normalizarUrlVideo } from "@/lib/videos";
 import { normalizarLinkMaps } from "@/lib/geo";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient, getSupabasePublicClient, getSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizarTelefono } from "@/lib/leads";
 import { guardarContactoDespues, oauthConfigurado, sincronizarContactos } from "@/lib/google-contactos";
 import { reenviarMailVisita } from "@/lib/visitas-mail";
@@ -2095,9 +2095,20 @@ export async function marcarCuotaPagadaAction(
   }
 }
 
-export async function desmarcarCuotaPagadaAction(cuotaId: string): Promise<ActionResult> {
+/** Verifica la clave de ingreso del usuario logueado (para acciones sensibles como borrar un pago). */
+async function verificarClave(email: string, clave: string): Promise<boolean> {
+  if (!clave) return false;
+  const pub = await getSupabasePublicClient();
+  if (!pub) return false;
+  const { error } = await pub.auth.signInWithPassword({ email, password: clave });
+  if (!error) await pub.auth.signOut().catch(() => {});
+  return !error;
+}
+
+export async function desmarcarCuotaPagadaAction(cuotaId: string, clave: string): Promise<ActionResult> {
   try {
     const actor = await requireRole("administrador", "supervisor");
+    if (!(await verificarClave(actor.email, clave))) return { ok: false, error: "Clave incorrecta. El pago NO se borró." };
     const admin = (await getSupabaseAdminClient())!;
 
     const { data: cuota, error: cuotaError } = await admin
