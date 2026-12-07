@@ -95,18 +95,23 @@ export type VisitaParaCalendario = {
   ubicacion?: string | null;
   /** Link de Google Maps del lugar. */
   mapsUrl?: string | null;
+  /** "WIA": la visita la agendó el asistente de WhatsApp (cambia el título del evento). */
+  etiqueta?: "WIA";
 };
 
 /** Título, ubicación y descripción del evento de una visita (con el lugar a visitar). */
-function contenidoEventoVisita(visita: Pick<VisitaParaCalendario, "nombre" | "email" | "telefono" | "proyectoNombre" | "ubicacion" | "mapsUrl">) {
+function contenidoEventoVisita(visita: Pick<VisitaParaCalendario, "nombre" | "email" | "telefono" | "proyectoNombre" | "ubicacion" | "mapsUrl"> & { horario?: string; etiqueta?: "WIA" }) {
   const lugar = visita.proyectoNombre?.trim();
   const ubicacionTexto = visita.ubicacion && !/^https?:\/\//i.test(visita.ubicacion) ? visita.ubicacion.trim() : null;
   return {
-    summary: `${ETIQUETA_VISITA_ONLINE} - ${visita.nombre}${lugar ? ` - ${lugar}` : ""}`,
+    summary:
+      visita.etiqueta === "WIA"
+        ? `WIA - ${visita.nombre}${lugar ? ` - ${lugar}` : ""}${visita.horario ? ` - ${visita.horario} hs` : ""} - ${visita.telefono}`
+        : `${ETIQUETA_VISITA_ONLINE} - ${visita.nombre}${lugar ? ` - ${lugar}` : ""}`,
     // Google Calendar muestra el mapa y el botón "Cómo llegar" a partir de este campo.
     location: [lugar, ubicacionTexto].filter(Boolean).join(", ") || visita.mapsUrl || undefined,
     description: [
-      "Visita agendada desde la web.",
+      visita.etiqueta === "WIA" ? "Visita agendada por WIA (asistente de WhatsApp)." : "Visita agendada desde la web.",
       lugar ? `📍 Lugar a visitar: ${lugar}` : "📍 Lugar a visitar: sin definir",
       ubicacionTexto ? `Ubicación: ${ubicacionTexto}` : null,
       visita.mapsUrl ? `Mapa: ${visita.mapsUrl}` : null,
