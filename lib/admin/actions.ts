@@ -2101,7 +2101,7 @@ async function verificarClave(email: string, clave: string): Promise<boolean> {
   const pub = await getSupabasePublicClient();
   if (!pub) return false;
   const { error } = await pub.auth.signInWithPassword({ email, password: clave });
-  if (!error) await pub.auth.signOut().catch(() => {});
+  // Sin signOut: por defecto cerraría TODAS las sesiones del usuario. Este cliente no guarda la sesión.
   return !error;
 }
 
