@@ -106,11 +106,19 @@ function FilaCuota({ cuota, honorario, faltaDespues }: { cuota: Cuota; honorario
     });
   };
 
+  const [pidiendoClave, setPidiendoClave] = useState(false);
+  const [clave, setClave] = useState("");
   const deshacer = () => {
-    if (!confirm(`¿Deshacer el pago de la cuota ${cuota.numero}?`)) return;
+    if (!confirm(`¿Borrar el pago de la cuota ${cuota.numero}? Te voy a pedir la clave del sistema.`)) return;
+    setClave("");
+    setPidiendoClave(true);
+  };
+  const confirmarBorrado = () => {
     startTransition(() => {
-      desmarcarCuotaPagadaAction(cuota.id).then((res) => {
-        if (!res.ok) alert(`No se pudo deshacer el pago: ${res.error}`);
+      desmarcarCuotaPagadaAction(cuota.id, clave).then((res) => {
+        setClave("");
+        if (!res.ok) alert(res.error ?? "No se pudo borrar el pago.");
+        else setPidiendoClave(false);
       });
     });
   };
@@ -168,9 +176,30 @@ function FilaCuota({ cuota, honorario, faltaDespues }: { cuota: Cuota; honorario
               Pagada {cuota.pagadoEn ? `— ${formatearFecha(cuota.pagadoEn.slice(0, 10))}` : ""}
               {cuota.medioPago ? ` (${LABEL_MEDIO_PAGO[cuota.medioPago]})` : ""}
             </span>
-            <button type="button" onClick={deshacer} className="text-xs text-brand-black/40 underline hover:text-brand-black/60">
-              Deshacer
-            </button>
+            {pidiendoClave ? (
+              <span className="inline-flex items-center gap-1">
+                <input
+                  type="password"
+                  autoFocus
+                  autoComplete="current-password"
+                  placeholder="Clave del sistema"
+                  value={clave}
+                  onChange={(e) => setClave(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && clave && confirmarBorrado()}
+                  className="w-32 rounded border border-black/15 px-2 py-0.5 text-xs"
+                />
+                <button type="button" disabled={!clave} onClick={confirmarBorrado} className="rounded bg-red-600 px-2 py-0.5 text-xs font-semibold text-white disabled:opacity-50">
+                  Borrar pago
+                </button>
+                <button type="button" onClick={() => setPidiendoClave(false)} className="text-xs text-brand-black/50 underline">
+                  Cancelar
+                </button>
+              </span>
+            ) : (
+              <button type="button" onClick={deshacer} className="text-xs text-brand-black/40 underline hover:text-brand-black/60">
+                Deshacer
+              </button>
+            )}
           </span>
         ) : cuota.diasMora > 0 ? (
           <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">

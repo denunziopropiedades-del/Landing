@@ -7,6 +7,7 @@ import {
   monto,
   sitio,
   textoHonorariosAutorizacion,
+  clausulasAutorizacion,
   textoHonorariosReserva,
   type DatosAutorizacionVenta,
   type DatosLibreDeuda,
@@ -439,4 +440,118 @@ export async function generarPdfDocumento(d: DocEmitido, firmaCliente?: FirmaCli
 
   pies(doc);
   return aBuffer(doc);
+}
+
+/* ───────── Formularios en blanco (para completar a mano en el campo) ───────── */
+
+function lineaBlanca(doc: Doc, etiqueta: string, alto = 24) {
+  asegurarEspacio(doc, alto);
+  const y = doc.y;
+  doc.font("Times-Roman").fontSize(10).fillColor(GRIS).text(etiqueta, IZQ, y + alto - 16, { width: 160, lineBreak: false });
+  doc.moveTo(IZQ + 160, y + alto - 4).lineTo(DER, y + alto - 4).lineWidth(0.5).strokeColor("#9ca3af").stroke();
+  doc.x = IZQ;
+  doc.y = y + alto;
+}
+
+function casillas(doc: Doc, etiqueta: string, opciones: string[]) {
+  asegurarEspacio(doc, 24);
+  const y = doc.y + 8;
+  doc.font("Times-Roman").fontSize(10).fillColor(GRIS).text(etiqueta, IZQ, y, { width: 160, lineBreak: false });
+  let x = IZQ + 160;
+  for (const o of opciones) {
+    doc.rect(x, y, 9, 9).lineWidth(0.7).strokeColor(TEXTO).stroke();
+    doc.font("Times-Roman").fontSize(10).fillColor(TEXTO).text(o, x + 14, y, { lineBreak: false });
+    x += 26 + doc.widthOfString(o);
+  }
+  doc.x = IZQ;
+  doc.y = y + 16;
+}
+
+/**
+ * Modelo en blanco de Reserva (comprobante de seña) o Autorización de venta, para imprimir,
+ * completar con lapicera y firmar. Después se sube la foto al documento emitido en el sistema.
+ */
+export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta", condicionesReserva: string): Promise<Buffer> {
+  const PDFDocument = (await import("pdfkit")).default;
+  const doc = new PDFDocument({
+    size: "A4",
+    margins: { top: 60, bottom: PAG_ALTO - LIMITE, left: IZQ, right: PAG_ANCHO - DER },
+    bufferPages: true,
+    info: { Title: `${NOMBRE_TIPO[tipo]} — modelo para completar a mano`, Author: INSTITUCION.nombre },
+  });
+
+  centrado(doc, "INMOBILIARIA", 56, "Times-Roman", 9, DORADO, 3);
+  centrado(doc, "DE NUNZIO", 68, "Times-Bold", 28, AZUL, 1);
+  centrado(doc, "NEGOCIOS INMOBILIARIOS", 100, "Times-Roman", 9, AZUL, 3);
+  doc.moveTo(200, 116).lineTo(395, 116).lineWidth(0.6).strokeColor(DORADO).stroke();
+  centrado(doc, `${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula}`, 123, "Times-Italic", 9, GRIS);
+  centrado(doc, tipo === "reserva" ? "COMPROBANTE DE SEÑA / RESERVA" : NOMBRE_TIPO[tipo].toUpperCase(), 152, "Times-Bold", 15, AZUL, 2.5);
+  centrado(doc, "N.º ____________    ·    Lugar y fecha: ______________________________", 174, "Times-Roman", 10, GRIS);
+  doc.x = IZQ;
+  doc.y = 196;
+
+  if (tipo === "reserva") {
+    titulo(doc, "Cliente");
+    lineaBlanca(doc, "Nombre y apellido");
+    lineaBlanca(doc, "DNI / CUIT");
+    lineaBlanca(doc, "Domicilio");
+    lineaBlanca(doc, "Teléfono");
+    lineaBlanca(doc, "Email");
+    doc.y += 8;
+    titulo(doc, "Operación");
+    lineaBlanca(doc, "Inmueble / lote");
+    lineaBlanca(doc, "Valor de venta");
+    lineaBlanca(doc, "Importe de la seña");
+    lineaBlanca(doc, "Son (en letras)");
+    casillas(doc, "Moneda", ["Dólares", "Pesos"]);
+    casillas(doc, "Medio de pago", ["Efectivo", "Transferencia", "Mercado Pago"]);
+    lineaBlanca(doc, "Forma de pago del saldo");
+    lineaBlanca(doc, "Honorarios profesionales", 24);
+    lineaBlanca(doc, "Validez de la reserva hasta");
+    doc.y += 8;
+    titulo(doc, "Condiciones");
+    parrafos(doc, condicionesReserva, true);
+    firmasBlancas(doc, "Firma y aclaración del cliente");
+  } else {
+    titulo(doc, "Propietario");
+    lineaBlanca(doc, "Nombre y apellido");
+    lineaBlanca(doc, "DNI / CUIT");
+    lineaBlanca(doc, "Domicilio");
+    lineaBlanca(doc, "Teléfono");
+    lineaBlanca(doc, "Email");
+    doc.y += 8;
+    titulo(doc, "Inmueble y condiciones");
+    lineaBlanca(doc, "Inmueble (dirección / partida)");
+    lineaBlanca(doc, "Precio de venta");
+    casillas(doc, "Moneda", ["Dólares", "Pesos"]);
+    casillas(doc, "Modalidad", ["Exclusiva", "Sin exclusividad"]);
+    lineaBlanca(doc, "Plazo (días corridos)");
+    lineaBlanca(doc, "Honorarios (% parte vendedora)");
+    doc.y += 8;
+    titulo(doc, "Cláusulas");
+    const cl = clausulasAutorizacion({ exclusiva: true, plazoDias: 0, honorariosPct: 0 })
+      .replace(/con carácter exclusivo/, "con o sin exclusividad, según lo marcado en este documento")
+      .replace(/por 0 días corridos/, "por el plazo indicado en este documento")
+      .replace(/el 0% del precio de venta/, "el porcentaje indicado en este documento sobre el precio de venta")
+      .replace(/^CUARTA – Exclusividad\. /m, "CUARTA – Exclusividad (si se marcó \"Exclusiva\"). ");
+    parrafos(doc, cl, false);
+    firmasBlancas(doc, "Firma y aclaración del propietario");
+  }
+
+  pies(doc);
+  return aBuffer(doc);
+}
+
+function firmasBlancas(doc: Doc, izquierda: string) {
+  asegurarEspacio(doc, 110);
+  doc.y += 70;
+  const y = doc.y;
+  doc.lineWidth(0.6).strokeColor(GRIS);
+  doc.moveTo(80, y).lineTo(235, y).stroke();
+  doc.moveTo(360, y).lineTo(515, y).stroke();
+  doc.font("Times-Roman").fontSize(8.5).fillColor(GRIS);
+  doc.text(izquierda, 70, y + 5, { width: 175, align: "center" });
+  doc.text(`${INSTITUCION.titular} · ${matriculaCorta()}`, 350, y + 5, { width: 175, align: "center" });
+  doc.x = IZQ;
+  doc.y = y + 30;
 }
