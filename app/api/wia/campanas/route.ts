@@ -61,8 +61,27 @@ export function OPTIONS() {
 }
 
 type GraphRes = { id?: string; error?: { message?: string; error_user_msg?: string; error_user_title?: string }; [k: string]: unknown };
+/**
+ * Token para la API de anuncios. Si existe META_ADS_ACCESS_TOKEN se usa ese (así no se toca el token de Messenger/WhatsApp);
+ * si no, el de siempre (META_PAGE_ACCESS_TOKEN).
+ */
+const tokenAnuncios = () => process.env.META_ADS_ACCESS_TOKEN || process.env.META_PAGE_ACCESS_TOKEN;
+
+/** Meta devuelve mensajes en inglés y poco claros: se traducen los casos que ya nos pasaron. */
+function explicarError(msg: string): string {
+  if (/#200|ads_management|ads_read|permission/i.test(msg) && /ad account|ads_management|ads_read/i.test(msg)) {
+    return (
+      `El usuario del sistema de Meta que usa el servidor no tiene acceso a la cuenta publicitaria ${CUENTA}. ` +
+      "En Business Manager hay que agregar esa cuenta al negocio y asignársela al usuario del sistema con control total (Administrar cuenta publicitaria). " +
+      `Detalle de Meta: ${msg}`
+    );
+  }
+  if (/budget|presupuesto/i.test(msg) && /low|bajo|m[ií]nimo|minimum/i.test(msg)) return `El presupuesto diario es menor al mínimo que Meta pide para esta cuenta. Detalle de Meta: ${msg}`;
+  return msg;
+}
+
 async function graph(path: string, params: Record<string, unknown>, method: "POST" | "GET" = "POST"): Promise<GraphRes> {
-  const token = process.env.META_PAGE_ACCESS_TOKEN;
+  const token = tokenAnuncios();
   if (!token) throw new Error("Falta el token de Meta en el servidor.");
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined) body.set(k, typeof v === "string" ? v : JSON.stringify(v));
@@ -72,8 +91,21 @@ async function graph(path: string, params: Record<string, unknown>, method: "POS
       ? await fetch(`${GRAPH}/${path}?${body.toString()}`)
       : await fetch(`${GRAPH}/${path}`, { method: "POST", body });
   const j = (await r.json().catch(() => ({}))) as GraphRes;
-  if (j.error) throw new Error(j.error.error_user_msg || j.error.error_user_title || j.error.message || "Error de Meta");
+  if (j.error) throw new Error(explicarError(j.error.error_user_msg || j.error.error_user_title || j.error.message || "Error de Meta"));
   return j;
+}
+
+/** Presupuesto diario mínimo de la cuenta, en pesos (Meta lo informa en centavos). Si no se puede leer, 1.700. */
+const MINIMO_DEFECTO = 1700;
+async function minimoDiario(): Promise<number> {
+  try {
+    const c = await graph(`act_${CUENTA}`, { fields: "min_daily_budget" }, "GET");
+    const v = Number(c.min_daily_budget);
+    if (Number.isFinite(v) && v > 0) return Math.max(MINIMO_DEFECTO, Math.ceil(v / 100) + 1);
+  } catch {
+    /* sin acceso a la cuenta: se usa el valor por defecto */
+  }
+  return MINIMO_DEFECTO;
 }
 
 const crearSchema = z.object({
@@ -81,7 +113,7 @@ const crearSchema = z.object({
   proyecto: z.string().trim().min(2).max(120),
   zona: z.string().refine((z) => z in ZONAS, "zona inválida"),
   radioKm: z.number().int().min(5).max(80).optional(),
-  presupuestoDiario: z.number().int().min(1000).max(500000).default(1000),
+  presupuestoDiario: z.number().int().min(1).max(500000).default(2000),
   dias: z.number().int().min(1).max(60).default(7),
   texto: z.string().trim().min(20).max(1500),
   titulo: z.string().trim().max(40).optional(),
@@ -106,9 +138,11 @@ export async function POST(req: Request) {
       const admin = await getSupabaseAdminClient();
       const { data } = admin ? await admin.from("proyectos").select("nombre, slug, imagen_portada, publicado").order("orden") : { data: [] };
       const publicos = await graph(`act_${CUENTA}/saved_audiences`, { fields: "id,name", limit: 50 }, "GET").catch(() => ({ data: [] }));
+      const minimoPresupuesto = await minimoDiario();
       return json({
         ok: true,
         cuenta: CUENTA,
+        minimoPresupuesto,
         publicos: ((publicos.data as { id: string; name: string }[]) ?? []).map((p) => ({ id: p.id, nombre: p.name })),
         telefonos: [
           { id: "5491127424512", nombre: "11-2742-4512" },
@@ -138,7 +172,20 @@ export async function POST(req: Request) {
       const cuentas = await graph("me/adaccounts", { fields: "account_id,name,account_status" }, "GET").catch((e) => ({ error: (e as Error).message }));
       const cuenta = await graph(`act_${CUENTA}`, { fields: "name,account_status,currency,disable_reason" }, "GET").catch((e) => ({ error: (e as Error).message }));
       const pagina = await graph(PAGINA, { fields: "name" }, "GET").catch((e) => ({ error: { message: (e as Error).message } }));
-      return json({ ok: true, yo, cuentas, cuenta, pagina });
+      const permisos = await graph("me/permissions", {}, "GET").catch((e) => ({ error: { message: (e as Error).message } }));
+      const sinCuenta = !!(cuenta as GraphRes).error;
+      return json({
+        ok: true,
+        usaTokenPropio: !!process.env.META_ADS_ACCESS_TOKEN,
+        yo,
+        cuentas,
+        cuenta,
+        pagina,
+        permisos,
+        diagnostico: sinCuenta
+          ? `El token (${(yo as GraphRes & { name?: string }).name ?? "?"}) NO tiene acceso a la cuenta publicitaria ${CUENTA}.`
+          : "El token tiene acceso a la cuenta publicitaria. Se pueden crear campañas.",
+      });
     }
 
     if (action === "listar") {
@@ -154,6 +201,8 @@ export async function POST(req: Request) {
       const p = crearSchema.safeParse(b);
       if (!p.success) return json({ error: p.error.issues.map((i) => i.message).join(" · ") }, 400);
       const d = p.data;
+      const minimo = await minimoDiario();
+      if (d.presupuestoDiario < minimo) return json({ error: `El presupuesto diario mínimo para esta cuenta es $ ${minimo.toLocaleString("es-AR")}. Subilo y probá de nuevo.` }, 400);
       const zona = ZONAS[d.zona];
       const hoy = new Date();
       const fecha = hoy.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
