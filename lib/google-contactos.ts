@@ -13,6 +13,13 @@ import { normalizarTelefono, ORIGENES } from "@/lib/leads";
 
 export const SCOPES_CONTACTOS = ["https://www.googleapis.com/auth/contacts", "openid", "email"];
 export const SUFIJO = "Cte web";
+/** Clientes que entraron por WIA (asistente de WhatsApp): se guardan como "Nombre Apellido - lead WIA 2027". */
+export const ETIQUETA_WIA = "lead WIA 2027";
+const esWia = (l: { observaciones?: string | null }) => String(l.observaciones ?? "").includes(ETIQUETA_WIA);
+const nombresContacto = (l: LeadContacto) =>
+  esWia(l)
+    ? { givenName: (l.nombre ?? "").trim() || "Cliente", familyName: [(l.apellido ?? "").trim(), "- " + ETIQUETA_WIA].filter(Boolean).join(" ") }
+    : { givenName: (l.nombre ?? "").trim() || "Cliente", familyName: [(l.apellido ?? "").trim(), SUFIJO].filter(Boolean).join(" ") };
 
 export const oauthConfigurado = () => !!(process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET);
 export const redirectUri = () =>
@@ -74,9 +81,10 @@ type LeadContacto = {
   google_contacto_id: string | null;
   google_contacto_tel: string | null;
   google_contacto_nota: string | null;
+  observaciones?: string | null;
 };
 const CAMPOS =
-  "id, nombre, apellido, email, telefono, telefono_norm, estado, origen, consultas_unificadas, creado_en, proyecto_id, propiedad_id, google_contacto_id, google_contacto_tel, google_contacto_nota";
+  "id, nombre, apellido, email, telefono, telefono_norm, estado, origen, consultas_unificadas, creado_en, proyecto_id, propiedad_id, google_contacto_id, google_contacto_tel, google_contacto_nota, observaciones";
 
 type Visita = { lead_id: string; fecha: string; horario: string | null; estado: string | null; proyecto_id: string | null; propiedad_id: string | null };
 type Contexto = { proyectos: Map<string, string>; propiedades: Map<string, string>; visitas: Map<string, Visita[]> };
@@ -158,7 +166,7 @@ function notaContacto(grupo: LeadContacto[], ctx: Contexto): string {
 function persona(l: LeadContacto, nota: string) {
   const tel = telefonoContacto(l.telefono);
   return {
-    names: [{ givenName: (l.nombre ?? "").trim() || "Cliente", familyName: [(l.apellido ?? "").trim(), SUFIJO].filter(Boolean).join(" ") }],
+    names: [nombresContacto(l)],
     ...(telValido(tel) ? { phoneNumbers: [{ value: tel, type: "mobile" }] } : {}),
     ...(l.email ? { emailAddresses: [{ value: l.email, type: "home" }] } : {}),
     biographies: [{ value: nota, contentType: "TEXT_PLAIN" }],
@@ -397,4 +405,35 @@ export function guardarContactoDespues(leadId: string | null | undefined) {
   } catch {
     void tarea();
   }
+}
+
+/**
+ * WIA: guarda al instante en Google Contactos al cliente que acaba de escribir por WhatsApp y, si ya
+ * estaba guardado, le pone el nombre actual (al principio se guarda con el nombre del perfil de WhatsApp
+ * y cuando el cliente dice su nombre y apellido se reemplaza).
+ */
+export async function guardarContactoWia(leadId: string) {
+  const a = await getSupabaseAdminClient();
+  if (!a) return { ok: false, motivo: "sin base" };
+  const token = await accessToken(a);
+  if (!token) return { ok: false, motivo: "Google Contactos sin conectar" };
+  const r = await sincronizarContactos({ ids: [leadId], limite: 5, verificar: true });
+  const { data: l } = await a.from("leads").select(CAMPOS).eq("id", leadId).maybeSingle();
+  const lead = l as LeadContacto | null;
+  if (!lead?.google_contacto_id) return { ok: false, motivo: "no se pudo crear", ...r };
+  const quiero = nombresContacto(lead);
+  const get = await fetch(`https://people.googleapis.com/v1/${lead.google_contacto_id}?personFields=names,metadata`, { headers: { Authorization: `Bearer ${token}` } });
+  if (get.ok) {
+    const p = (await get.json()) as { etag?: string; names?: { givenName?: string; familyName?: string }[] };
+    const actual = p.names?.[0];
+    if (p.etag && (actual?.givenName !== quiero.givenName || actual?.familyName !== quiero.familyName)) {
+      const upd = await fetch(`https://people.googleapis.com/v1/${lead.google_contacto_id}:updateContact?updatePersonFields=names`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ etag: p.etag, names: [quiero] }),
+      });
+      if (!upd.ok) console.error("Google Contactos WIA: no se pudo actualizar el nombre", (await upd.text()).slice(0, 300));
+    }
+  }
+  return { ok: true, contacto: `${quiero.givenName} ${quiero.familyName}`, ...r };
 }
