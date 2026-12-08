@@ -115,9 +115,11 @@ export async function POST(req: Request) {
     }
 
     if (action === "verificar") {
-      const cuenta = await graph(`act_${CUENTA}`, { fields: "name,account_status,currency,disable_reason" }, "GET");
+      const yo = await graph("me", { fields: "id,name" }, "GET").catch((e) => ({ error: (e as Error).message }));
+      const cuentas = await graph("me/adaccounts", { fields: "account_id,name,account_status" }, "GET").catch((e) => ({ error: (e as Error).message }));
+      const cuenta = await graph(`act_${CUENTA}`, { fields: "name,account_status,currency,disable_reason" }, "GET").catch((e) => ({ error: (e as Error).message }));
       const pagina = await graph(PAGINA, { fields: "name" }, "GET").catch((e) => ({ error: { message: (e as Error).message } }));
-      return json({ ok: true, cuenta, pagina });
+      return json({ ok: true, yo, cuentas, cuenta, pagina });
     }
 
     if (action === "listar") {
