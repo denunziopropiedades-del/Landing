@@ -87,6 +87,10 @@ const crearSchema = z.object({
   titulo: z.string().trim().max(40).optional(),
   imagenBase64: z.string().max(6_000_000).optional(),
   imagenUrl: z.string().url().max(500).optional(),
+  videoPath: z.string().max(300).regex(/^videos\/[\w.-]+$/).optional(),
+  objetivo: z.enum(["mensajes", "ventas"]).default("mensajes"),
+  telefono: z.enum(["5491127424512", "5491161365523"]).default("5491127424512"),
+  publico: z.string().max(40).default("advantage"), // "advantage" o id de un público guardado
   edadMin: z.number().int().min(18).max(65).default(25),
   edadMax: z.number().int().min(18).max(65).default(65),
   mensajeInicial: z.string().trim().max(200).optional(),
@@ -101,9 +105,15 @@ export async function POST(req: Request) {
     if (action === "opciones") {
       const admin = await getSupabaseAdminClient();
       const { data } = admin ? await admin.from("proyectos").select("nombre, slug, imagen_portada, publicado").order("orden") : { data: [] };
+      const publicos = await graph(`act_${CUENTA}/saved_audiences`, { fields: "id,name", limit: 50 }, "GET").catch(() => ({ data: [] }));
       return json({
         ok: true,
         cuenta: CUENTA,
+        publicos: ((publicos.data as { id: string; name: string }[]) ?? []).map((p) => ({ id: p.id, nombre: p.name })),
+        telefonos: [
+          { id: "5491127424512", nombre: "11-2742-4512" },
+          { id: "5491161365523", nombre: "11-6136-5523" },
+        ],
         zonas: Object.entries(ZONAS).map(([id, z]) => ({ id, nombre: z.nombre, radio: z.radio })),
         proyectos: (data ?? []).map((p) => ({
           nombre: String(p.nombre).replace(/\s*(\||–\s|-\s).*$/, "").trim() || p.nombre,
@@ -112,6 +122,15 @@ export async function POST(req: Request) {
           publicado: p.publicado,
         })),
       });
+    }
+
+    if (action === "subirVideo") {
+      const admin = await getSupabaseAdminClient();
+      if (!admin) throw new Error("Sin base de datos");
+      const ruta = `videos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.mp4`;
+      const { data, error } = await admin.storage.from("wia-campanas").createSignedUploadUrl(ruta);
+      if (error || !data) throw new Error("No se pudo preparar la subida del video.");
+      return json({ ok: true, ruta, url: data.signedUrl });
     }
 
     if (action === "verificar") {
@@ -138,25 +157,64 @@ export async function POST(req: Request) {
       const zona = ZONAS[d.zona];
       const hoy = new Date();
       const fecha = hoy.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
-      const nombre = `WIA – ${d.proyecto} – ${zona.nombre.split(" /")[0]} – ${fecha}`;
+      const nombre = `WIA – ${d.objetivo === "ventas" ? "Ventas" : "Mensajes"} – ${d.proyecto} – ${zona.nombre.split(" /")[0]} – WA ${d.telefono.slice(-4)} – ${fecha}`;
 
-      // 1) Imagen
-      let imagenB64 = d.imagenBase64?.replace(/^data:image\/\w+;base64,/, "");
-      if (!imagenB64 && d.imagenUrl) {
-        const r = await fetch(d.imagenUrl);
-        if (!r.ok) throw new Error("No se pudo bajar la imagen del proyecto.");
-        imagenB64 = Buffer.from(await r.arrayBuffer()).toString("base64");
+      const texto = d.texto.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\*\*/g, "");
+
+      // 1) Medio: video (sube a Meta desde nuestro almacenamiento) o imagen
+      let hash: string | undefined;
+      let videoId: string | undefined;
+      let miniatura: string | undefined;
+      if (d.videoPath) {
+        const admin = await getSupabaseAdminClient();
+        const { data: firmado } = admin ? await admin.storage.from("wia-campanas").createSignedUrl(d.videoPath, 3600) : { data: null };
+        if (!firmado?.signedUrl) throw new Error("No se encontró el video subido.");
+        const v = await graph(`act_${CUENTA}/advideos`, { file_url: firmado.signedUrl, name: nombre });
+        videoId = v.id;
+        // Espera a que Meta procese el video para tener la miniatura
+        for (let i = 0; i < 12 && !miniatura; i++) {
+          await new Promise((r) => setTimeout(r, 3500));
+          const t = await graph(`${videoId}`, { fields: "status,thumbnails{uri,is_preferred}" }, "GET").catch(() => null);
+          const th = (t?.thumbnails as { data?: { uri: string; is_preferred: boolean }[] } | undefined)?.data ?? [];
+          miniatura = (th.find((x) => x.is_preferred) ?? th[0])?.uri;
+        }
+        if (!miniatura) throw new Error("Meta todavía está procesando el video. Probá de nuevo en un minuto.");
+      } else {
+        let imagenB64 = d.imagenBase64?.replace(/^data:image\/\w+;base64,/, "");
+        if (!imagenB64 && d.imagenUrl) {
+          const r = await fetch(d.imagenUrl);
+          if (!r.ok) throw new Error("No se pudo bajar la imagen del proyecto.");
+          imagenB64 = Buffer.from(await r.arrayBuffer()).toString("base64");
+        }
+        if (!imagenB64) return json({ error: "Falta la foto o el video del anuncio." }, 400);
+        const img = await graph(`act_${CUENTA}/adimages`, { bytes: imagenB64 });
+        const images = img.images as Record<string, { hash: string }> | undefined;
+        hash = images ? Object.values(images)[0]?.hash : undefined;
+        if (!hash) throw new Error("Meta no devolvió la imagen subida.");
       }
-      if (!imagenB64) return json({ error: "Falta la imagen del anuncio." }, 400);
-      const img = await graph(`act_${CUENTA}/adimages`, { bytes: imagenB64 });
-      const images = img.images as Record<string, { hash: string }> | undefined;
-      const hash = images ? Object.values(images)[0]?.hash : undefined;
-      if (!hash) throw new Error("Meta no devolvió la imagen subida.");
+
+      // Público: Advantage+ (automático en la zona) o un público guardado
+      let targeting: Record<string, unknown> = {
+        age_min: d.edadMin,
+        age_max: Math.max(d.edadMin, d.edadMax),
+        geo_locations: {
+          custom_locations: [{ latitude: zona.lat, longitude: zona.lng, radius: d.radioKm ?? zona.radio, distance_unit: "kilometer" }],
+          location_types: ["home", "recent"],
+        },
+        targeting_automation: { advantage_audience: 1 },
+      };
+      let nombrePublico = "Advantage+";
+      if (d.publico !== "advantage") {
+        const sa = await graph(d.publico, { fields: "name,targeting" }, "GET");
+        if (!sa.targeting) throw new Error("No se pudo leer el público guardado.");
+        targeting = sa.targeting as Record<string, unknown>;
+        nombrePublico = String(sa.name);
+      }
 
       // 2) Campaña (en pausa)
       const camp = await graph(`act_${CUENTA}/campaigns`, {
         name: nombre,
-        objective: "OUTCOME_ENGAGEMENT",
+        objective: d.objetivo === "ventas" ? "OUTCOME_SALES" : "OUTCOME_ENGAGEMENT",
         status: "PAUSED",
         special_ad_categories: [],
         buying_type: "AUCTION",
@@ -167,7 +225,7 @@ export async function POST(req: Request) {
       const inicio = new Date(hoy.getTime() + 10 * 60 * 1000);
       const fin = new Date(inicio.getTime() + d.dias * 86400000);
       const conjunto = await graph(`act_${CUENTA}/adsets`, {
-        name: `${d.proyecto} – ${zona.nombre} ${d.radioKm ?? zona.radio} km – WA`,
+        name: d.publico === "advantage" ? `${d.proyecto} – ${zona.nombre} ${d.radioKm ?? zona.radio} km – Advantage+ – WA` : `${d.proyecto} – ${nombrePublico} – WA`,
         campaign_id: camp.id,
         status: "PAUSED",
         daily_budget: String(d.presupuestoDiario * 100),
@@ -175,33 +233,36 @@ export async function POST(req: Request) {
         optimization_goal: "CONVERSATIONS",
         bid_strategy: "LOWEST_COST_WITHOUT_CAP",
         destination_type: "WHATSAPP",
-        promoted_object: { page_id: PAGINA },
+        promoted_object: { page_id: PAGINA, whatsapp_phone_number: `+${d.telefono}` },
         start_time: inicio.toISOString(),
         end_time: fin.toISOString(),
-        targeting: {
-          age_min: d.edadMin,
-          age_max: Math.max(d.edadMin, d.edadMax),
-          geo_locations: {
-            custom_locations: [{ latitude: zona.lat, longitude: zona.lng, radius: d.radioKm ?? zona.radio, distance_unit: "kilometer" }],
-            location_types: ["home", "recent"],
-          },
-          targeting_automation: { advantage_audience: 1 },
-        },
+        targeting,
       });
 
       // 4) Creatividad con botón "Enviar mensaje de WhatsApp"
       const creatividad = await graph(`act_${CUENTA}/adcreatives`, {
         name: nombre,
-        object_story_spec: {
-          page_id: PAGINA,
-          link_data: {
-            image_hash: hash,
-            message: d.texto,
-            name: d.titulo || d.proyecto,
-            link: "https://api.whatsapp.com/send",
-            call_to_action: { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } },
-          },
-        },
+        object_story_spec: videoId
+          ? {
+              page_id: PAGINA,
+              video_data: {
+                video_id: videoId,
+                image_url: miniatura,
+                message: texto,
+                title: d.titulo || d.proyecto,
+                call_to_action: { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } },
+              },
+            }
+          : {
+              page_id: PAGINA,
+              link_data: {
+                image_hash: hash,
+                message: texto,
+                name: d.titulo || d.proyecto,
+                link: "https://api.whatsapp.com/send",
+                call_to_action: { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } },
+              },
+            },
       });
 
       // 5) Anuncio (en pausa)
