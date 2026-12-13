@@ -7,14 +7,14 @@ import { INTRO_CSS, INTRO_HTML } from "./introCiudadLoteo";
 /**
  * Intro de la portada — "Ciudad y loteo" (marca negro y dorado):
  * se dibuja una grilla de lotes en perspectiva, suben los edificios, se prenden las
- * ventanas, los lotes se pintan de dorado y aparece el logo DE NUNZIO. Dura 5 segundos.
+ * ventanas, los lotes se pintan de dorado y aparece el logo DE NUNZIO. Dura unos 7,5 segundos.
  * Se muestra cada vez que se entra al inicio y se puede saltear con el botón o Escape.
  */
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], style: ["normal", "italic"], variable: "--font-intro-serif", display: "swap" });
 const sans = Jost({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-intro-sans", display: "swap" });
 
-// La escena termina sola a los ~5 s (la animación ya funde a negro); ahí se entra al sitio.
-const DURACION_MS = 5000;
+// La escena termina sola a los ~7,5 s (la animación ya funde a negro); ahí se entra al sitio.
+const DURACION_MS = 7500;
 
 export default function IntroPortada() {
   const [estado, setEstado] = useState<"corriendo" | "saliendo" | "fin">("corriendo");
