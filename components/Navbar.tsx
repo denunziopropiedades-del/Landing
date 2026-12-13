@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
+import { Isotipo } from "@/components/CiudadNoche";
 
 export type NavLink = { href: string; label: string; icon?: LucideIcon; descripcion?: string; destacado?: boolean };
 
@@ -90,15 +91,18 @@ export default function Navbar({
       )}
     >
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href={logoHref} className="shrink-0 leading-none text-white">
-          <span className="font-display text-lg font-bold tracking-wide sm:text-xl">
-            {primero} <span className="text-brand-gold-400">{resto.join(" ")}</span>
-          </span>
-          {esPortal && (
-            <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55">
-              Negocios Inmobiliarios
+        <Link href={logoHref} className="flex shrink-0 items-center gap-2.5 leading-none text-white">
+          <Isotipo ancho={38} />
+          <span>
+            <span className="font-display text-xl font-bold tracking-wide sm:text-2xl">
+              {primero} <span className="text-brand-gold-400">{resto.join(" ")}</span>
             </span>
-          )}
+            {esPortal && (
+              <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-white/55">
+                Negocios Inmobiliarios
+              </span>
+            )}
+          </span>
         </Link>
 
         <ul className="hidden items-center gap-1 xl:flex">

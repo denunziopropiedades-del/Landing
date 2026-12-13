@@ -18,6 +18,7 @@ export const viewport: Viewport = {
   themeColor: "#154a2e",
 };
 
+// .tema-panel conserva en el panel la paleta y las tipografías de siempre (la web pública usa negro y dorado).
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <div className="tema-panel">{children}</div>;
 }

@@ -9,6 +9,7 @@ import Faq from "@/components/Faq";
 import Contacto from "@/components/Contacto";
 import Footer from "@/components/Footer";
 import IntroPortada from "@/components/IntroPortada";
+import { Horizonte, Isotipo } from "@/components/CiudadNoche";
 import BuscadorPropiedades from "@/components/propiedades/BuscadorPropiedades";
 import ZonasGrid from "@/components/propiedades/ZonasGrid";
 import PropiedadCard from "@/components/propiedades/PropiedadCard";
@@ -23,8 +24,6 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
-
-const IMAGEN_HERO = "https://images.unsplash.com/photo-1758518730083-4c12527b6742?q=80&w=2400&auto=format&fit=crop";
 
 export default async function PortalHome() {
   // Portada limpia: solo lo marcado como destacado. El resto está en Comprar, Alquilar, Campos y Desarrollos.
@@ -46,25 +45,55 @@ export default async function PortalHome() {
       <IntroPortada />
       <Navbar numero={textos.whatsappNumero} />
       <main>
-        {/* Portada con buscador */}
+        {/* Portada "Ciudad de noche": el logo grande sobre la ciudad con las ventanas encendidas, y el buscador */}
         <section id="inicio" className="relative overflow-hidden bg-brand-black">
-          <div className="absolute inset-0 bg-cover bg-center opacity-60" style={{ backgroundImage: `url('${IMAGEN_HERO}')` }} aria-hidden />
-          <div className="absolute inset-0 bg-gradient-to-r from-brand-black via-brand-black/80 to-brand-black/30" aria-hidden />
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-black via-transparent to-transparent" aria-hidden />
-          <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-28 sm:px-6 sm:pb-20 sm:pt-36 lg:px-8">
-            <p className="inline-block -skew-x-6 bg-brand-gold-500 px-3 py-1 text-xs font-extrabold uppercase italic tracking-[0.2em] text-brand-black">
-              <span className="inline-block skew-x-6">Inmobiliaria · Departamento Judicial La Plata</span>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0" aria-hidden>
+            <Horizonte alto={300} semilla={41} />
+          </div>
+          <div className="relative mx-auto flex max-w-7xl flex-col items-center px-4 pb-[340px] pt-28 text-center sm:px-6 sm:pt-32 lg:px-8">
+            <Isotipo ancho={118} />
+            <p className="mt-5 pl-[0.6em] text-[13px] font-medium uppercase tracking-[0.6em] text-brand-gold-400 sm:text-[15px]">Inmobiliaria</p>
+            <p className="mt-1 font-display text-6xl font-bold leading-none tracking-[0.03em] text-brand-gold-500 sm:text-8xl lg:text-[112px]">DE NUNZIO</p>
+            <div className="mt-4 flex items-center gap-4">
+              <span className="h-px w-10 bg-brand-gold-500 sm:w-20" />
+              <span className="text-[11px] uppercase tracking-[0.4em] text-brand-gold-400 sm:text-sm">Negocios Inmobiliarios</span>
+              <span className="h-px w-10 bg-brand-gold-500 sm:w-20" />
+            </div>
+            <p className="mt-5 border border-brand-gold-500 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold-500 sm:text-xs">
+              Martillero Público · Mat. 7886 · Tomo XIV · Folio 149
             </p>
-            <h1 className="mt-4 max-w-3xl font-display text-4xl font-extrabold leading-[1.05] text-white sm:text-6xl">
-              Tu próxima propiedad, <span className="text-brand-gold-500">en tu zona.</span>
+            <h1 className="mt-8 max-w-3xl font-display text-3xl font-semibold leading-tight text-white sm:text-4xl">
+              Tu próxima propiedad, <span className="italic text-brand-gold-500">en tu zona.</span>
             </h1>
-            <p className="mt-4 max-w-2xl text-lg text-white/75">
+            <p className="mt-3 max-w-2xl text-lg text-white/75">
               ¿Querés comprar, vender o alquilar? <span className="font-semibold text-brand-gold-400">Consultanos sin compromiso.</span>
             </p>
-            <div className="mt-8 max-w-5xl">
+            <div className="mt-8 w-full max-w-5xl text-left">
               <BuscadorPropiedades />
             </div>
           </div>
+        </section>
+
+        {/* Accesos rápidos por categoría */}
+        <section className="border-y border-brand-gold-500/30 bg-brand-cream">
+          <nav aria-label="Categorías" className="mx-auto flex max-w-7xl flex-wrap justify-center gap-3 px-4 py-6 sm:px-6 lg:px-8">
+            {[
+              ["/comprar", "Comprar"],
+              ["/alquilar", "Alquilar"],
+              ["/desarrollos", "Lotes y desarrollos"],
+              ["/campos", "Campos"],
+              ["/tasaciones", "Tasaciones"],
+              ["/propietarios", "Vendé o alquilá tu propiedad"],
+            ].map(([href, label]) => (
+              <Link
+                key={href}
+                href={href}
+                className="inline-flex min-h-11 items-center border border-brand-gold-500 px-5 text-sm tracking-wide text-white transition hover:bg-brand-gold-500 hover:text-brand-black"
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
         </section>
 
         <Banners items={banners} numero={textos.whatsappNumero} />
@@ -229,6 +258,34 @@ export default async function PortalHome() {
                 </span>
               </Link>
             ))}
+          </div>
+        </section>
+
+        {/* De la consulta a la escritura */}
+        <section className="bg-brand-black py-16 sm:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-brand-gold-500">
+              <span className="h-px w-8 bg-brand-gold-500" /> Cómo trabajamos
+            </p>
+            <h2 className="mt-3 font-display text-4xl font-semibold text-white sm:text-5xl">De la consulta a la escritura</h2>
+            <div className="relative mt-10">
+              <div className="absolute inset-x-0 top-2.5 h-px bg-brand-gold-500" aria-hidden />
+              <ol className="relative grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["Consulta", "Nos contás qué buscás y te mostramos opciones reales."],
+                  ["Visita sin compromiso", "Lo recorrés en persona: no es lo mismo en foto que en vivo."],
+                  ["Reserva", "Reserva y documentación revisadas por un martillero matriculado."],
+                  ["Escritura", "Te acompañamos hasta la firma y la entrega."],
+                ].map(([titulo, texto], i) => (
+                  <li key={titulo} className="relative pt-9">
+                    <span className="absolute top-0 h-5 w-5 border border-brand-gold-500 bg-brand-gold-500/40" aria-hidden />
+                    <span className="font-display text-4xl text-brand-gold-500">{String(i + 1).padStart(2, "0")}</span>
+                    <p className="mt-1 text-lg font-medium text-white">{titulo}</p>
+                    <p className="mt-1.5 text-white/65">{texto}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </section>
 

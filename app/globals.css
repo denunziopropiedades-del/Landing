@@ -5,30 +5,34 @@
   --foreground: #0f1e3d;
 }
 
+/* Paleta institucional: negro y dorado (marca De Nunzio, modelo "Ciudad de noche").
+   Los nombres green/gold se mantienen por compatibilidad: green = escala que antes era marino, gold = escala que antes era lima.
+   Van en @theme (no inline) para que el panel (.tema-panel) pueda conservar la paleta anterior. */
+@theme {
+  --color-brand-black: #0d0d0d;
+  --color-brand-black-soft: #1a1814;
+  --color-brand-green-50: #1a1814;
+  --color-brand-green-950: #050505;
+  --color-brand-green-900: #0d0d0d;
+  --color-brand-green-800: #141210;
+  --color-brand-green-700: #c9a24a;
+  --color-brand-green-600: #e6c77a;
+  --color-brand-green-500: #a8843c;
+  --color-brand-gold-100: #2a2418;
+  --color-brand-gold-300: #ead9a8;
+  --color-brand-gold-400: #e6c77a;
+  --color-brand-gold-500: #c9a24a;
+  --color-brand-gold-600: #a8843c;
+  --color-brand-gold-700: #8a6a2c;
+  --color-brand-cream: #121110;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
   --font-sans: var(--font-inter);
 
-  /* Paleta institucional: azul marino + verde lima (estética PREVENTA).
-     Los nombres green/gold se mantienen por compatibilidad: green = escala marino, gold = escala lima. */
-  --color-brand-black: #0f1e3d;
-  --color-brand-black-soft: #192c4e;
-  --color-brand-green-50: #eef2f9;
-  --color-brand-green-950: #070f20;
-  --color-brand-green-900: #0b1630;
-  --color-brand-green-800: #0f1e3d;
-  --color-brand-green-700: #16294f;
-  --color-brand-green-600: #1f3a68;
-  --color-brand-green-500: #2b4c86;
-  --color-brand-gold-100: #ecfadf;
-  --color-brand-gold-300: #b5ef8e;
-  --color-brand-gold-400: #8de25f;
-  --color-brand-gold-500: #7bd43c;
-  --color-brand-gold-600: #5fb526;
-  --color-brand-gold-700: #3f7f15;
-  --color-brand-cream: #f3f5f9;
 
   --animate-fade-up: fade-up 0.7s ease-out both;
   --animate-marquee: marquee 30s linear infinite;
@@ -69,7 +73,168 @@ html {
   letter-spacing: -0.01em;
 }
 
+/* Panel de administración: conserva la paleta y las tipografías de siempre (marino + lima, Inter + Montserrat). */
+.tema-panel {
+  display: contents;
+  --color-brand-black: #0f1e3d;
+  --color-brand-black-soft: #192c4e;
+  --color-brand-green-50: #eef2f9;
+  --color-brand-green-950: #070f20;
+  --color-brand-green-900: #0b1630;
+  --color-brand-green-800: #0f1e3d;
+  --color-brand-green-700: #16294f;
+  --color-brand-green-600: #1f3a68;
+  --color-brand-green-500: #2b4c86;
+  --color-brand-gold-100: #ecfadf;
+  --color-brand-gold-300: #b5ef8e;
+  --color-brand-gold-400: #8de25f;
+  --color-brand-gold-500: #7bd43c;
+  --color-brand-gold-600: #5fb526;
+  --color-brand-gold-700: #3f7f15;
+  --color-brand-cream: #f3f5f9;
+}
+
+/* Web pública: fondo negro, texto marfil, títulos en Cormorant Garamond y textos en Jost. */
+html:not(:has(.tema-panel)) {
+  color-scheme: dark;
+}
+html:not(:has(.tema-panel)) body {
+  background: #0d0d0d;
+  color: #f2ebdd;
+  font-family: var(--font-jost), Arial, Helvetica, sans-serif;
+}
+html:not(:has(.tema-panel)) .font-display {
+  font-family: var(--font-cormorant), Georgia, serif;
+  letter-spacing: 0;
+}
+html:not(:has(.tema-panel)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html:not(:has(.tema-panel)) select,
+html:not(:has(.tema-panel)) textarea {
+  color: #f2ebdd;
+}
+
+
 ::selection {
   background-color: var(--color-brand-gold-400);
   color: var(--color-brand-black);
+}
+
+/* ===== Web pública en negro y dorado (modelo Ciudad de noche). El panel (.tema-panel) no se toca. ===== */
+html:not(:has(.tema-panel)) .bg-black\/10{background-color:rgba(201,162,74,0.12)}
+html:not(:has(.tema-panel)) .bg-black\/5{background-color:rgba(201,162,74,0.08)}
+html:not(:has(.tema-panel)) .bg-brand-cream{background-color:rgba(18,17,16,1)}
+html:not(:has(.tema-panel)) .bg-brand-cream\/60{background-color:rgba(18,17,16,0.6)}
+html:not(:has(.tema-panel)) .bg-brand-gold-100{background-color:rgba(201,162,74,.15)}
+html:not(:has(.tema-panel)) .bg-slate-100{background-color:#1C1A16}
+html:not(:has(.tema-panel)) .bg-slate-200{background-color:#26231D}
+html:not(:has(.tema-panel)) .bg-slate-50{background-color:#171512}
+html:not(:has(.tema-panel)) .bg-white{background-color:rgba(21,20,18,1)}
+html:not(:has(.tema-panel)) .bg-white\/60{background-color:rgba(21,20,18,0.6)}
+html:not(:has(.tema-panel)) .bg-white\/70{background-color:rgba(21,20,18,0.7)}
+html:not(:has(.tema-panel)) .bg-white\/90{background-color:rgba(21,20,18,0.9)}
+html:not(:has(.tema-panel)) .border-black\/10{border-color:rgba(201,162,74,0.25)}
+html:not(:has(.tema-panel)) .border-black\/15{border-color:rgba(201,162,74,0.38)}
+html:not(:has(.tema-panel)) .border-black\/5{border-color:rgba(201,162,74,0.12)}
+html:not(:has(.tema-panel)) .border-brand-black{border-color:rgb(201,162,74)}
+html:not(:has(.tema-panel)) .border-slate-200{border-color:rgba(201,162,74,0.25)}
+html:not(:has(.tema-panel)) .border-slate-300{border-color:rgba(201,162,74,0.35)}
+html:not(:has(.tema-panel)) .border-slate-400{border-color:rgba(201,162,74,0.45)}
+html:not(:has(.tema-panel)) .divide-slate-100 > :not(:last-child){border-color:rgba(201,162,74,0.18)}
+html:not(:has(.tema-panel)) .focus\:bg-white:focus{background-color:rgba(21,20,18,1)}
+html:not(:has(.tema-panel)) .hover\:bg-black\/5:hover{background-color:rgba(201,162,74,0.08)}
+html:not(:has(.tema-panel)) .hover\:bg-brand-cream:hover{background-color:rgba(18,17,16,1)}
+html:not(:has(.tema-panel)) .hover\:bg-white:hover{background-color:rgba(21,20,18,1)}
+html:not(:has(.tema-panel)) .hover\:border-black\/20:hover{border-color:rgba(201,162,74,0.5)}
+html:not(:has(.tema-panel)) .hover\:border-black\/40:hover{border-color:rgba(201,162,74,0.9)}
+html:not(:has(.tema-panel)) .hover\:border-brand-black\/30:hover{border-color:rgb(201,162,74)}
+html:not(:has(.tema-panel)) .hover\:border-brand-black\/40:hover{border-color:rgb(201,162,74)}
+html:not(:has(.tema-panel)) .hover\:border-slate-400:hover{border-color:rgba(201,162,74,0.45)}
+html:not(:has(.tema-panel)) .hover\:text-brand-black:hover{color:rgba(242,235,221,1)}
+html:not(:has(.tema-panel)) .placeholder\:text-brand-black\/40::placeholder{color:rgba(242,235,221,0.4)}
+html:not(:has(.tema-panel)) .placeholder\:text-slate-400::placeholder{color:rgba(242,235,221,0.48)}
+html:not(:has(.tema-panel)) .text-brand-black{color:rgba(242,235,221,1)}
+html:not(:has(.tema-panel)) .text-brand-black\/20{color:rgba(242,235,221,0.2)}
+html:not(:has(.tema-panel)) .text-brand-black\/30{color:rgba(242,235,221,0.3)}
+html:not(:has(.tema-panel)) .text-brand-black\/40{color:rgba(242,235,221,0.4)}
+html:not(:has(.tema-panel)) .text-brand-black\/45{color:rgba(242,235,221,0.45)}
+html:not(:has(.tema-panel)) .text-brand-black\/50{color:rgba(242,235,221,0.5)}
+html:not(:has(.tema-panel)) .text-brand-black\/55{color:rgba(242,235,221,0.55)}
+html:not(:has(.tema-panel)) .text-brand-black\/60{color:rgba(242,235,221,0.6)}
+html:not(:has(.tema-panel)) .text-brand-black\/65{color:rgba(242,235,221,0.65)}
+html:not(:has(.tema-panel)) .text-brand-black\/70{color:rgba(242,235,221,0.7)}
+html:not(:has(.tema-panel)) .text-brand-black\/75{color:rgba(242,235,221,0.75)}
+html:not(:has(.tema-panel)) .text-brand-black\/80{color:rgba(242,235,221,0.8)}
+html:not(:has(.tema-panel)) .text-slate-300{color:rgba(242,235,221,0.38)}
+html:not(:has(.tema-panel)) .text-slate-400{color:rgba(242,235,221,0.48)}
+html:not(:has(.tema-panel)) .text-slate-500{color:rgba(242,235,221,0.6)}
+html:not(:has(.tema-panel)) .text-slate-600{color:rgba(242,235,221,0.72)}
+html:not(:has(.tema-panel)) .text-slate-700{color:rgba(242,235,221,0.85)}
+html:not(:has(.tema-panel)) .text-slate-800{color:rgba(242,235,221,1)}
+html:not(:has(.tema-panel)) .text-slate-900{color:rgba(242,235,221,1)}
+html:not(:has(.tema-panel)) .bg-brand-gold-400.text-white,
+html:not(:has(.tema-panel)) .bg-brand-gold-400 .text-white,
+html:not(:has(.tema-panel)) .bg-brand-gold-400.text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-gold-400 .text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-gold-500.text-white,
+html:not(:has(.tema-panel)) .bg-brand-gold-500 .text-white,
+html:not(:has(.tema-panel)) .bg-brand-gold-500.text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-gold-500 .text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-500.text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-500 .text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-500.text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-500 .text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-600.text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-600 .text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-600.text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-600 .text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-700.text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-700 .text-white,
+html:not(:has(.tema-panel)) .bg-brand-green-700.text-brand-black,
+html:not(:has(.tema-panel)) .bg-brand-green-700 .text-brand-black{color:#0D0D0D}
+html:not(:has(.tema-panel)) .text-\[\#0F1F17\]{color:#f2ebdd}
+html:not(:has(.tema-panel)) .hover\:text-\[\#0F1F17\]:hover{color:#f2ebdd}
+html:not(:has(.tema-panel)) .text-\[\#3D4F45\]{color:rgba(242,235,221,.75)}
+html:not(:has(.tema-panel)) .text-\[\#5B6B62\]{color:rgba(242,235,221,.62)}
+html:not(:has(.tema-panel)) .text-\[\#16294f\]{color:#f2ebdd}
+html:not(:has(.tema-panel)) .text-\[\#0f1b2d\]{color:#f2ebdd}
+html:not(:has(.tema-panel)) .text-\[\#173404\]{color:#f2ebdd}
+html:not(:has(.tema-panel)) .text-\[\#6cc72f\]{color:#e6c77a}
+html:not(:has(.tema-panel)) .text-\[\#08743E\]{color:#c9a24a}
+html:not(:has(.tema-panel)) .text-\[\#2f7d16\]{color:#c9a24a}
+html:not(:has(.tema-panel)) .text-\[\#3f8f1a\]{color:#c9a24a}
+html:not(:has(.tema-panel)) .text-\[\#6b5a2a\]{color:#c9a24a}
+html:not(:has(.tema-panel)) .text-\[\#7a5a1c\]{color:#c9a24a}
+html:not(:has(.tema-panel)) .hover\:text-\[\#065A30\]:hover{color:#e6c77a}
+html:not(:has(.tema-panel)) .bg-\[\#16294f\]{background-color:#c9a24a;color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#0f1b2d\]{background-color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#6cc72f\]{background-color:#c9a24a;color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#08743E\]{background-color:#c9a24a;color:#0d0d0d}
+html:not(:has(.tema-panel)) .hover\:bg-\[\#065A30\]:hover{background-color:#e6c77a}
+html:not(:has(.tema-panel)) .hover\:bg-\[\#08743E\]:hover{background-color:#c9a24a}
+html:not(:has(.tema-panel)) .bg-\[\#E8F5EC\]{background-color:#171512}
+html:not(:has(.tema-panel)) .bg-\[\#F2F5F3\]{background-color:#171512}
+html:not(:has(.tema-panel)) .bg-\[\#D5DED8\]{background-color:#26231d}
+html:not(:has(.tema-panel)) .bg-\[\#e8e4da\]{background-color:#1c1a16}
+html:not(:has(.tema-panel)) .bg-\[\#FFF4DB\]{background-color:#221d12}
+html:not(:has(.tema-panel)) .bg-\[\#FDECEC\]{background-color:#2a1514}
+html:not(:has(.tema-panel)) .bg-\[\#0F1F17\]{background-color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#5c4a1c\]{background-color:#c9a24a;color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#7a5a1c\]{background-color:#c9a24a;color:#0d0d0d}
+html:not(:has(.tema-panel)) .bg-\[\#111111\]{background-color:#111111}
+html:not(:has(.tema-panel)) .border-\[\#16294f\]{border-color:#c9a24a}
+html:not(:has(.tema-panel)) .border-\[\#16294f\]\/15{border-color:rgba(201,162,74,.3)}
+html:not(:has(.tema-panel)) .border-\[\#DDE7E0\]{border-color:rgba(201,162,74,.25)}
+html:not(:has(.tema-panel)) .border-\[\#6cc72f\]{border-color:#c9a24a}
+html:not(:has(.tema-panel)) .border-\[\#08743E\]{border-color:#c9a24a}
+html:not(:has(.tema-panel)) .from-\[\#f3ead2\]{--tw-gradient-from:#1a1712;--tw-gradient-stops:var(--tw-gradient-via-stops,var(--tw-gradient-position),var(--tw-gradient-from) var(--tw-gradient-from-position),var(--tw-gradient-to) var(--tw-gradient-to-position))}
+html:not(:has(.tema-panel)) .to-\[\#e3ecd2\]{--tw-gradient-to:#121110}
+html:not(:has(.tema-panel)) .bg-\[\#1c5c39\]{background-color:#141210;box-shadow:inset 0 0 0 1px rgba(201,162,74,.55)}
+html:not(:has(.tema-panel)) .bg-\[\#9a6b1f\]{background-color:#141210;box-shadow:inset 0 0 0 1px rgba(201,162,74,.55)}
+html:not(:has(.tema-panel)) .bg-\[\#2f5d8a\]{background-color:#141210;box-shadow:inset 0 0 0 1px rgba(201,162,74,.55)}
+html:not(:has(.tema-panel)) .bg-\[\#7a4a6b\]{background-color:#141210;box-shadow:inset 0 0 0 1px rgba(201,162,74,.55)}
+html:not(:has(.tema-panel)) .text-\[\#8B1C1C\]{color:#f0a8a0}
+html:not(:has(.tema-panel)) .text-\[\#8A5A00\]{color:#e6c77a}
+html:not(:has(.tema-panel)) .bg-\[\#16294f\] *, html:not(:has(.tema-panel)) .bg-\[\#6cc72f\] *, html:not(:has(.tema-panel)) .bg-\[\#08743E\] *{color:inherit}
+html:not(:has(.tema-panel)) :is(.bg-\[\#1c5c39\], .bg-\[\#9a6b1f\], .bg-\[\#2f5d8a\], .bg-\[\#7a4a6b\]) h3 {
+  color: #c9a24a;
 }

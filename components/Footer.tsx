@@ -2,11 +2,13 @@ import Link from "next/link";
 import type { SiteTextos } from "@/types/site";
 import { PARTIDOS } from "@/lib/zonas";
 import RedesSociales from "@/components/RedesSociales";
+import { Horizonte } from "@/components/CiudadNoche";
 
 export default function Footer({ textos }: { textos: SiteTextos }) {
   return (
-    <footer className="border-t border-white/10 bg-brand-black py-8 text-center text-sm text-white/50">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <footer className="bg-brand-black pb-8 text-center text-sm text-white/50">
+      <Horizonte alto={150} semilla={42} densidad={0.25} minimo={50} />
+      <div className="mx-auto max-w-7xl border-t border-brand-gold-500 px-4 pt-8 sm:px-6 lg:px-8">
         <nav className="mb-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] font-semibold text-white/70">
           {[
             ["/", "Inicio"],

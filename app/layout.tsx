@@ -1,6 +1,6 @@
 import { PARTIDOS } from "@/lib/zonas";
 import type { Metadata } from "next";
-import { Inter, Montserrat } from "next/font/google";
+import { Cormorant_Garamond, Inter, Jost, Montserrat } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { getSiteTextos } from "@/lib/content";
@@ -17,6 +17,22 @@ const montserrat = Montserrat({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["600", "700", "800", "900"],
+  display: "swap",
+});
+
+// Marca negro y dorado de la web pública: títulos en Cormorant Garamond, textos en Jost.
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const jost = Jost({
+  variable: "--font-jost",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -104,7 +120,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const textos = await getSiteTextos();
 
   return (
-    <html lang="es-AR" className={`${inter.variable} ${montserrat.variable} h-full antialiased`}>
+    <html lang="es-AR" className={`${inter.variable} ${montserrat.variable} ${cormorant.variable} ${jost.variable} h-full antialiased`}>
       <head>
         <script
           type="application/ld+json"
