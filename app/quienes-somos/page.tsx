@@ -8,7 +8,7 @@ import { buildWhatsappUrl } from "@/lib/whatsapp";
 export const metadata: Metadata = {
   title: "Quiénes somos",
   description:
-    "Matías De Nunzio, Martillero y Corredor Público (Mat. 7886). Desarrollos urbanos y soluciones inmobiliarias en Zona Sur con ética, transparencia y calidad humana.",
+    "Matías De Nunzio, Martillero y Corredor Público (Mat. 7886, Tomo XIV, Folio 149). Desarrollos urbanos y soluciones inmobiliarias en Zona Sur con ética, transparencia y calidad humana.",
   alternates: { canonical: "/quienes-somos" },
 };
 
@@ -49,7 +49,7 @@ export default async function QuienesSomosPage() {
             />
           </div>
           <p className="mt-4 text-center text-sm font-semibold text-brand-black/70">
-            Matías De Nunzio · Martillero y Corredor Público · Mat. 7886
+            Matías De Nunzio · Martillero y Corredor Público · Mat. 7886 · Tomo XIV · Folio 149
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export default async function QuienesSomosPage() {
 
           <div className="mt-6 space-y-4 text-lg leading-relaxed text-brand-black/75">
             <p>
-              Soy <strong className="text-brand-black">Matías De Nunzio</strong>, Martillero y Corredor Público (Mat. 7886) y
+              Soy <strong className="text-brand-black">Matías De Nunzio</strong>, Martillero y Corredor Público (Mat. 7886, Tomo XIV, Folio 149) y
               Técnico Universitario en Martillero Público y Corredor por la Universidad Argentina John F. Kennedy.
             </p>
             <p>

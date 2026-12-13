@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import Link from "next/link";
 import { ArrowDown, ArrowUp, BadgeCheck, Copy, Eye, EyeOff, Film, Loader2, Pencil, Plus, Star, Trash2, UploadCloud, X, Clapperboard } from "lucide-react";
 import {
+  destacarPropiedadAction,
   duplicarPropiedadAction,
   eliminarPropiedadAction,
   marcarVendidaAction,
@@ -488,6 +489,15 @@ export default function PropiedadesManager({ propiedades, error }: { propiedades
                     <Eye className="h-4 w-4" />
                   </Link>
                 )}
+                <button
+                  type="button"
+                  title={p.destacado ? "Quitar de destacados" : "Poner en destacados"}
+                  aria-pressed={p.destacado}
+                  onClick={() => accion(() => destacarPropiedadAction(p.id, !p.destacado))}
+                  className={`rounded-lg p-2 ${p.destacado ? "bg-brand-gold-500 text-brand-black hover:bg-brand-gold-400" : "text-brand-black/60 hover:bg-black/5"}`}
+                >
+                  <Star className={`h-4 w-4 ${p.destacado ? "fill-current" : ""}`} />
+                </button>
                 <button
                   type="button"
                   title={p.publicado ? "Ocultar" : "Publicar"}

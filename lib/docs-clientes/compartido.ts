@@ -7,6 +7,8 @@ export const INSTITUCION = {
   titular: "Matías De Nunzio",
   titulo: "Martillero Público y Corredor Público",
   matricula: "Mat. 7886",
+  // Va al lado de la matrícula en textos y encabezados (el sello y la firma usan solo el número).
+  tomoFolio: "Tomo XIV · Folio 149",
   whatsapp: ["11-2742-4512"],
   whatsappIntl: "5491127424512",
   leyenda: "Todas las operaciones son gestionadas mediante la inmobiliaria.",
@@ -230,13 +232,13 @@ export function textoHonorariosAutorizacion(a: DatosAutorizacionVenta): string {
 export function clausulasAutorizacion(o: { exclusiva: boolean; plazoDias: number; honorariosPct: number }): string {
   const pct = String(o.honorariosPct).replace(".", ",");
   return [
-    `PRIMERA – Objeto. El propietario autoriza a ${INSTITUCION.nombre}, a cargo de ${INSTITUCION.titular}, ${INSTITUCION.titulo}, ${INSTITUCION.matricula} (en adelante, "la inmobiliaria"), a ofrecer en venta el inmueble identificado en este documento, ${
+    `PRIMERA – Objeto. El propietario autoriza a ${INSTITUCION.nombre}, a cargo de ${INSTITUCION.titular}, ${INSTITUCION.titulo}, ${INSTITUCION.matricula}, Tomo XIV, Folio 149 (en adelante, "la inmobiliaria"), a ofrecer en venta el inmueble identificado en este documento, ${
       o.exclusiva ? "con carácter exclusivo" : "sin exclusividad"
     }, por el precio y en las condiciones aquí indicadas.`,
     `SEGUNDA – Tasación y precio. La inmobiliaria realizó la tasación del inmueble según su ubicación, superficie, estado y valores comparables de la zona. El precio de venta es el indicado en este documento y solo puede modificarse con la conformidad escrita del propietario. La inmobiliaria informará al propietario toda oferta que reciba, aunque sea por un precio menor.`,
     `TERCERA – Plazo. La autorización rige por ${o.plazoDias} días corridos contados desde la fecha de emisión de este documento. Vencido el plazo puede renovarse por acuerdo escrito de las partes.`,
     o.exclusiva
-      ? `CUARTA – Exclusividad. Durante el plazo de la autorización el propietario se compromete a no vender el inmueble por su cuenta ni a través de otro corredor o intermediario, y a derivar a la inmobiliaria a todo interesado que lo contacte directamente. Si el inmueble se vende durante ese plazo, ya sea por intermedio de la inmobiliaria, de otra inmobiliaria o corredor, o directamente por el propietario, este deberá abonar igualmente la totalidad de los honorarios profesionales pactados en la cláusula QUINTA al profesional interviniente, Matías De Nunzio, Martillero Público y Corredor Inmobiliario, Matrícula N.º 7886 del Departamento Judicial La Plata.`
+      ? `CUARTA – Exclusividad. Durante el plazo de la autorización el propietario se compromete a no vender el inmueble por su cuenta ni a través de otro corredor o intermediario, y a derivar a la inmobiliaria a todo interesado que lo contacte directamente. Si el inmueble se vende durante ese plazo, ya sea por intermedio de la inmobiliaria, de otra inmobiliaria o corredor, o directamente por el propietario, este deberá abonar igualmente la totalidad de los honorarios profesionales pactados en la cláusula QUINTA al profesional interviniente, Matías De Nunzio, Martillero Público y Corredor Inmobiliario, Matrícula N.º 7886, Tomo XIV, Folio 149, del Departamento Judicial La Plata.`
       : `CUARTA – Sin exclusividad. El propietario puede ofrecer el inmueble por su cuenta o a través de otros corredores. La inmobiliaria tiene derecho a los honorarios pactados cuando la venta se concrete con un interesado presentado por ella.`,
     `QUINTA – Honorarios. El propietario abonará a la inmobiliaria, en concepto de honorarios profesionales, el ${pct}% del precio de venta, exigible al firmarse el boleto de compraventa o la escritura traslativa de dominio, lo que ocurra primero. Los honorarios se deben también cuando, dentro de los 180 días posteriores al vencimiento de esta autorización, el inmueble se venda a una persona que lo haya conocido por intermedio de la inmobiliaria. Los honorarios de la parte compradora están a cargo de esta y no se descuentan del precio.`,
     `SEXTA – Obligaciones de la inmobiliaria. La inmobiliaria publicará el inmueble en su sitio web, portales y redes sociales, coordinará y acompañará las visitas, asesorará al propietario durante la negociación y colaborará con la reunión de la documentación necesaria para la escrituración.`,

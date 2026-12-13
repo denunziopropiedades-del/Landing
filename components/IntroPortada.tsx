@@ -8,13 +8,11 @@ import { INTRO_CSS, INTRO_HTML } from "./introCiudadLoteo";
  * Intro de la portada — "Ciudad y loteo" (marca negro y dorado):
  * se dibuja una grilla de lotes en perspectiva, suben los edificios, se prenden las
  * ventanas, los lotes se pintan de dorado y aparece el logo DE NUNZIO. Dura 5 segundos.
- * Se ve una sola vez por visitante (localStorage) y se puede saltear con el botón o Escape.
- * El script en línea la oculta antes de pintar si ya se vio, así no hay parpadeo.
+ * Se muestra cada vez que se entra al inicio y se puede saltear con el botón o Escape.
  */
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], style: ["normal", "italic"], variable: "--font-intro-serif", display: "swap" });
 const sans = Jost({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-intro-sans", display: "swap" });
 
-const CLAVE = "denunzio-intro-ciudad-vista";
 // La escena termina sola a los ~5 s (la animación ya funde a negro); ahí se entra al sitio.
 const DURACION_MS = 5000;
 
@@ -24,14 +22,6 @@ export default function IntroPortada() {
   const escena = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let vista = false;
-    try {
-      vista = localStorage.getItem(CLAVE) === "1";
-    } catch {}
-    if (vista || document.documentElement.classList.contains("intro-vista")) {
-      setEstado("fin");
-      return;
-    }
     // Quien pidió menos movimiento entra directo, sin animación.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       entrar();
@@ -60,9 +50,6 @@ export default function IntroPortada() {
   function entrar() {
     if (salio.current) return;
     salio.current = true;
-    try {
-      localStorage.setItem(CLAVE, "1");
-    } catch {}
     setEstado("saliendo");
     document.documentElement.style.overflow = "";
     setTimeout(() => setEstado("fin"), 450);
@@ -72,11 +59,6 @@ export default function IntroPortada() {
 
   return (
     <>
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `try{if(localStorage.getItem("${CLAVE}")==="1")document.documentElement.classList.add("intro-vista")}catch(e){}`,
-        }}
-      />
       <style>{CSS + INTRO_CSS}</style>
       <div
         id="intro-portada"
@@ -95,7 +77,6 @@ export default function IntroPortada() {
 }
 
 const CSS = `
-.intro-vista #intro-portada{display:none}
 #intro-portada{position:fixed;inset:0;z-index:100;background:#0D0D0D;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#F2EBDD;font-family:var(--font-intro-sans),'Jost',sans-serif}
 #intro-portada.intro-salida{animation:intro-out .45s ease-in forwards}
 /* La escena mide 1280×720: cubre la pantalla en horizontal y entra entera en celulares parados. */

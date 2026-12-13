@@ -16,6 +16,6 @@ export function descripcionYoutube(p: { descripcion?: unknown; slug?: unknown })
     "📲 WhatsApp: 11-2742-4512",
     "Seguinos en TikTok: @inmobiliaria.denunzio",
     "",
-    "DE NUNZIO NEGOCIOS INMOBILIARIOS · Martillero Público y Corredor Inmobiliario Mat. 7886",
+    "DE NUNZIO NEGOCIOS INMOBILIARIOS · Martillero Público y Corredor Inmobiliario Mat. 7886, Tomo XIV, Folio 149",
   ].join("\n");
 }

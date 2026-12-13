@@ -50,7 +50,7 @@ ${boton(LINK_FACEBOOK, "Recomendar en Facebook", "#0b1f3a", "8px 28px 24px")}
 <p style="margin:0;">¡Muchas gracias!</p>
 </td></tr>
 <tr><td bgcolor="#f6f8fb" style="background:#f6f8fb;border-top:1px solid #e5e9f0;border-radius:0 0 14px 14px;padding:20px 28px;color:#4b5563;font-size:13px;line-height:1.6;">
-<b style="color:#0b1f3a;">Matías De Nunzio</b><br>Martillero Público y Corredor Inmobiliario · Mat. 7886<br>
+<b style="color:#0b1f3a;">Matías De Nunzio</b><br>Martillero Público y Corredor Inmobiliario · Mat. 7886 · Tomo XIV · Folio 149<br>
 WhatsApp: <a href="https://wa.me/5491127424512" style="color:#08743E;text-decoration:none;font-weight:bold;">11-2742-4512</a><br>
 <a href="https://matulotes.app" style="color:#1a73e8;text-decoration:none;">matulotes.app</a>
 </td></tr>

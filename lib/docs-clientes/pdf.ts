@@ -119,7 +119,7 @@ function encabezado(doc: Doc, d: DocEmitido) {
   centrado(doc, "DE NUNZIO", 68, "Times-Bold", 28, AZUL, 1);
   centrado(doc, "NEGOCIOS INMOBILIARIOS", 100, "Times-Roman", 9, AZUL, 3);
   doc.moveTo(200, 116).lineTo(395, 116).lineWidth(0.6).strokeColor(DORADO).stroke();
-  centrado(doc, `${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula}`, 123, "Times-Italic", 9, GRIS);
+  centrado(doc, `${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula} · ${INSTITUCION.tomoFolio}`, 123, "Times-Italic", 9, GRIS);
 
   const titulo = d.tipo === "reserva" ? "COMPROBANTE DE SEÑA" : NOMBRE_TIPO[d.tipo].toUpperCase();
   centrado(doc, titulo, 152, "Times-Bold", 15, AZUL, 2.5);
@@ -279,7 +279,7 @@ function constanciaFirma(doc: Doc, d: DocEmitido, f: FirmaCliente, nombreFirmant
   fila(doc, "Firma", "Manuscrita, hecha con el dedo en pantalla", false);
   finTabla(doc);
   titulo(doc, "Firmante 2: Inmobiliaria");
-  fila(doc, "Nombre", `${INSTITUCION.titular} · ${INSTITUCION.titulo} · Mat. ${matriculaCorta().replace(/\D/g, "")}`, false);
+  fila(doc, "Nombre", `${INSTITUCION.titular} · ${INSTITUCION.titulo} · Mat. ${matriculaCorta().replace(/\D/g, "")} · ${INSTITUCION.tomoFolio}`, false);
   fila(doc, "Fecha y hora de emisión", fechaHoraAr(d.emitidoEn), false);
   if (d.emitidoPorEmail) fila(doc, "Emitido por", d.emitidoPorEmail, false);
   fila(doc, "Firma", "Firma y sello profesional estampados", false);
@@ -506,7 +506,7 @@ export async function generarPdfEnBlanco(tipo: "reserva" | "autorizacion_venta",
   centrado(doc, "DE NUNZIO", 68, "Times-Bold", 28, AZUL, 1);
   centrado(doc, "NEGOCIOS INMOBILIARIOS", 100, "Times-Roman", 9, AZUL, 3);
   doc.moveTo(200, 116).lineTo(395, 116).lineWidth(0.6).strokeColor(DORADO).stroke();
-  centrado(doc, `${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula}`, 123, "Times-Italic", 9, GRIS);
+  centrado(doc, `${INSTITUCION.titular} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula} · ${INSTITUCION.tomoFolio}`, 123, "Times-Italic", 9, GRIS);
   centrado(doc, tipo === "reserva" ? "COMPROBANTE DE SEÑA / RESERVA" : NOMBRE_TIPO[tipo].toUpperCase(), 152, "Times-Bold", 15, AZUL, 2.5);
   centrado(doc, "N.º ____________    ·    Lugar y fecha: ______________________________", 174, "Times-Roman", 10, GRIS);
   doc.x = IZQ;

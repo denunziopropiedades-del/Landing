@@ -49,7 +49,7 @@ export async function generarReciboCuotaPdf(d: DatosReciboCuota): Promise<Buffer
   doc.rect(0, 0, W, 92).fill(NAVY);
   doc.font("Helvetica-Bold").fontSize(20).fillColor("#ffffff").text("DE NUNZIO", M, 26, { characterSpacing: 3, lineBreak: false });
   doc.font("Helvetica").fontSize(7.5).fillColor(VERDE).text("NEGOCIOS INMOBILIARIOS", M, 52, { characterSpacing: 1.8, lineBreak: false });
-  doc.font("Helvetica").fontSize(7.5).fillColor("#cbd5e1").text("Matías De Nunzio · Martillero Público y Corredor Inmobiliario · Mat. 7886", M, 66, { lineBreak: false });
+  doc.font("Helvetica").fontSize(7.5).fillColor("#cbd5e1").text("Matías De Nunzio · Martillero Público y Corredor Inmobiliario · Mat. 7886 · Tomo XIV · Folio 149", M, 66, { lineBreak: false });
   doc.font("Helvetica-Bold").fontSize(16).fillColor("#ffffff").text("RECIBO DE PAGO", W / 2, 28, { width: W / 2 - M, align: "right", characterSpacing: 2 });
   doc.font("Helvetica").fontSize(9).fillColor("#cbd5e1").text(`N° ${d.numeroRecibo}`, W / 2, 52, { width: W / 2 - M, align: "right" });
   doc.text(`Fecha de pago: ${fecha(d.pagadoEn)}`, W / 2, 65, { width: W / 2 - M, align: "right" });

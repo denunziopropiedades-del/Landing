@@ -171,6 +171,21 @@ export async function publicarPropiedadAction(id: string, publicado: boolean): P
   }
 }
 
+/** Pone o saca una propiedad de los destacados del inicio, con un solo clic desde la lista. */
+export async function destacarPropiedadAction(id: string, destacado: boolean): Promise<ActionResult> {
+  try {
+    const actor = await requireRole("administrador", "supervisor", "vendedor");
+    const admin = (await getSupabaseAdminClient())!;
+    const { data, error } = await admin.from("propiedades").update({ destacado }).eq("id", id).select("slug").single();
+    if (error) throw new Error(errorDb(error.message));
+    await registrarActividad(actor, destacado ? "destacar" : "quitar_destacado", "propiedad", id);
+    revalidarPortal(data.slug);
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
 export async function marcarVendidaAction(id: string, vendido: boolean): Promise<ActionResult> {
   try {
     const actor = await requireRole("administrador", "supervisor", "vendedor");

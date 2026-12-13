@@ -6,7 +6,7 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Línea institucional (la firma con nombre y teléfonos la agrega el envío de mails). */
 export const PIE_INSTITUCIONAL = `
   <p style="margin: 20px 0 0; color: #777; font-size: 12px;">
-    ${INSTITUCION.nombre} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula} · WhatsApp ${INSTITUCION.whatsapp.join(" / ")}<br>
+    ${INSTITUCION.nombre} · ${INSTITUCION.titulo} · ${INSTITUCION.matricula} · ${INSTITUCION.tomoFolio} · WhatsApp ${INSTITUCION.whatsapp.join(" / ")}<br>
     ${INSTITUCION.leyenda}
   </p>`;
 
@@ -75,7 +75,7 @@ Ante cualquier consulta, estamos a su disposición.
 
 ${INSTITUCION.nombre}
 ${INSTITUCION.titulo}
-${INSTITUCION.matricula}
+${INSTITUCION.matricula} · ${INSTITUCION.tomoFolio}
 
 WhatsApp: ${INSTITUCION.whatsapp.join(" / ")}
 

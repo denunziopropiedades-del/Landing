@@ -18,7 +18,7 @@ const CONTACTO_TEXTO = [
   SITE_URL,
   "",
   "De Nunzio Negocios Inmobiliarios",
-  "Martillero Público y Corredor Inmobiliario · Mat. 7886",
+  "Martillero Público y Corredor Inmobiliario · Mat. 7886 · Tomo XIV · Folio 149",
 ].join("\n");
 
 const TIPO_VRSYNC: Record<TipoPropiedad, string> = {

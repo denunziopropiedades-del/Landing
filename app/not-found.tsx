@@ -38,7 +38,7 @@ export default function NotFound() {
       >
         Consultanos por WhatsApp: 11-2742-4512
       </a>
-      <p className="mt-6 text-sm text-white/60">De Nunzio Negocios Inmobiliarios · Mat. 7886 · matulotes.app</p>
+      <p className="mt-6 text-sm text-white/60">De Nunzio Negocios Inmobiliarios · Mat. 7886 · Tomo XIV · Folio 149 · matulotes.app</p>
     </main>
   );
 }
