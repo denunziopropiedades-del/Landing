@@ -651,7 +651,7 @@ values (
   'Hola, me interesa recibir información.',
   '11-6136-5523',
   'denunziopropiedades@gmail.com',
-  'https://instagram.com/matulotes',
+  'https://www.instagram.com/inmobiliariadenunzio',
   'https://facebook.com/matulotes',
   'https://youtube.com/@matulotes'
 );

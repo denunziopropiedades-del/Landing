@@ -17,7 +17,7 @@ function boton(href: string, texto: string, color: string, pad: string) {
 
 function redes() {
   const r = [
-    ["Instagram", "https://www.instagram.com/matulotes"],
+    ["Instagram", "https://www.instagram.com/inmobiliariadenunzio"],
     ["Facebook", "https://www.facebook.com/profile.php?id=61582453469204"],
     ["TikTok", "https://www.tiktok.com/@inmobiliaria.denunzio"],
     ["YouTube", "https://www.youtube.com/@inmobiliaria.denunzio"],
