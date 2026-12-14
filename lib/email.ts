@@ -339,7 +339,11 @@ export function armarMailFirmaEscribania(datos: {
 
 export type AdjuntoEmail = { filename: string; content: string };
 
-async function enviar(to: string, subject: string, html: string, adjuntos?: AdjuntoEmail[]) {
+/** Mail del dueño del sitio (va en copia en las facturas enviadas). */
+export const EMAIL_DUENO = EMAIL_TO;
+
+async function enviar(to: string, subject: string, html: string, adjuntos?: AdjuntoEmail[], cc?: string[]) {
+  const copia = (cc ?? []).map((c) => c.trim()).filter((c) => c && c.toLowerCase() !== to.trim().toLowerCase());
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -349,6 +353,7 @@ async function enviar(to: string, subject: string, html: string, adjuntos?: Adju
     body: JSON.stringify({
       from: EMAIL_FROM,
       to: [to],
+      ...(copia.length > 0 ? { cc: copia } : {}),
       reply_to: EMAIL_TO,
       subject,
       html: conFirma(html),
@@ -379,9 +384,9 @@ export async function sendNotificationEmail(subject: string, html: string) {
  * sendNotificationEmail que siempre le avisa al dueño del sitio.
  * Si RESEND_API_KEY no está configurada, no hace nada (modo demo/dev).
  */
-export async function sendEmail(to: string, subject: string, html: string, adjuntos?: AdjuntoEmail[]) {
+export async function sendEmail(to: string, subject: string, html: string, adjuntos?: AdjuntoEmail[], cc?: string[]) {
   if (!RESEND_API_KEY || !to) return { skipped: true as const };
-  return enviar(to, subject, html, adjuntos);
+  return enviar(to, subject, html, adjuntos, cc);
 }
 
 export type EmailMasivo = { to: string; subject: string; html: string; headers?: Record<string, string> };
