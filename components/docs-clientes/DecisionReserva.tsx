@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PadFirma from "@/components/docs-clientes/PadFirma";
 
 type Props = {
@@ -28,6 +28,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
   const [info, setInfo] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{ decision: string; fecha: string } | null>(null);
 
+  const clave = `otp-auto-${token}`;
   const pedirCodigo = async () => {
     setEnviando(true);
     setError(null);
@@ -35,14 +36,37 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
       const r = await fetch(`/api/cliente/documentos/${token}/codigo`, { method: "POST" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "No se pudo enviar el código.");
-      setInfo(`Te enviamos un código de 6 dígitos a ${j.enviadoA}. Vence en 10 minutos.`);
+      setInfo(`Te enviamos un código de 6 dígitos a ${j.enviadoA}. Vence en 10 minutos. Revisá también Spam o Promociones.`);
       setPaso("codigo");
+      try {
+        sessionStorage.setItem(clave, JSON.stringify({ en: Date.now(), a: j.enviadoA }));
+      } catch {}
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo enviar el código.");
     } finally {
       setEnviando(false);
     }
   };
+
+  // El código se envía solo al mail del cliente apenas abre el link (una vez cada 10 minutos por pestaña,
+  // así recargar la página no manda códigos de más).
+  const autoEnviado = useRef(false);
+  useEffect(() => {
+    if (autoEnviado.current) return;
+    autoEnviado.current = true;
+    try {
+      const previo = JSON.parse(sessionStorage.getItem(clave) ?? "null") as { en: number; a: string } | null;
+      if (previo && Date.now() - previo.en < 10 * 60_000) {
+        void Promise.resolve().then(() => {
+          setInfo(`Te enviamos un código de 6 dígitos a ${previo.a}. Revisá tu correo (también Spam o Promociones).`);
+          setPaso("codigo");
+        });
+        return;
+      }
+    } catch {}
+    void Promise.resolve().then(pedirCodigo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const confirmar = async () => {
     if (!decision) return;
@@ -83,7 +107,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
       <div>
         <p className="text-base font-bold text-slate-900">{firma ? `Firmar la ${que}` : `Aceptar o rechazar la ${que}`}</p>
         <p className="mt-1 text-sm text-slate-600">
-          Para confirmar tu decisión verificamos tu identidad con un código que te enviamos por mail ({emailEnmascarado}).
+          Para confirmar tu decisión verificamos tu identidad con un código que te llega automáticamente por mail ({emailEnmascarado}).
         </p>
       </div>
 
@@ -94,7 +118,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
           disabled={enviando}
           className="w-full rounded-full bg-[#16294f] px-6 py-3 font-semibold text-white disabled:opacity-60"
         >
-          {enviando ? "Enviando…" : "Enviarme el código"}
+          {enviando ? "Enviando el código a tu mail…" : "Enviarme el código"}
         </button>
       )}
 
