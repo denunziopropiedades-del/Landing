@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import PadFirma from "@/components/docs-clientes/PadFirma";
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 
 /** Aceptar o rechazar la reserva: pide código por mail, resumen, casilla de consentimiento y decisión. */
 export default function DecisionReserva({ token, numero, resumen, emailEnmascarado, hash, que = "reserva", firma = false }: Props) {
-  const [paso, setPaso] = useState<"inicio" | "codigo" | "listo">("inicio");
+  const [paso, setPaso] = useState<"codigo" | "listo">("codigo");
   const [decision, setDecision] = useState<"aceptado" | "rechazado" | null>(null);
   const [codigo, setCodigo] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -48,25 +48,20 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
     }
   };
 
-  // El código se envía solo al mail del cliente apenas abre el link (una vez cada 10 minutos por pestaña,
-  // así recargar la página no manda códigos de más).
-  const autoEnviado = useRef(false);
-  useEffect(() => {
-    if (autoEnviado.current) return;
-    autoEnviado.current = true;
+  // El código se envía solo al mail del cliente cuando toca Aceptar/Firmar o Rechazar
+  // (una sola vez cada 10 minutos por pestaña; si no le llega, puede pedir otro abajo).
+  const elegir = (d: "aceptado" | "rechazado") => {
+    setDecision(d);
+    if (enviando || info) return;
     try {
       const previo = JSON.parse(sessionStorage.getItem(clave) ?? "null") as { en: number; a: string } | null;
       if (previo && Date.now() - previo.en < 10 * 60_000) {
-        void Promise.resolve().then(() => {
-          setInfo(`Te enviamos un código de 6 dígitos a ${previo.a}. Revisá tu correo (también Spam o Promociones).`);
-          setPaso("codigo");
-        });
+        setInfo(`Te enviamos un código de 6 dígitos a ${previo.a}. Revisá tu correo (también Spam o Promociones).`);
         return;
       }
     } catch {}
-    void Promise.resolve().then(pedirCodigo);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void pedirCodigo();
+  };
 
   const confirmar = async () => {
     if (!decision) return;
@@ -107,25 +102,12 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
       <div>
         <p className="text-base font-bold text-slate-900">{firma ? `Firmar la ${que}` : `Aceptar o rechazar la ${que}`}</p>
         <p className="mt-1 text-sm text-slate-600">
-          Para confirmar tu decisión verificamos tu identidad con un código que te llega automáticamente por mail ({emailEnmascarado}).
+          Para confirmar tu decisión verificamos tu identidad con un código que te llega automáticamente por mail ({emailEnmascarado}) cuando tocás {firma ? "Firmar" : "Aceptar"}.
         </p>
       </div>
 
-      {paso === "inicio" && (
-        <button
-          type="button"
-          onClick={pedirCodigo}
-          disabled={enviando}
-          className="w-full rounded-full bg-[#16294f] px-6 py-3 font-semibold text-white disabled:opacity-60"
-        >
-          {enviando ? "Enviando el código a tu mail…" : "Enviarme el código"}
-        </button>
-      )}
-
       {paso === "codigo" && (
         <div className="space-y-4">
-          {info && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">{info}</p>}
-
           <div className="rounded-xl bg-slate-50 p-4 text-sm">
             <p className="mb-2 font-semibold text-slate-800">Condiciones esenciales · N.º {numero}</p>
             <dl className="space-y-1">
@@ -142,7 +124,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setDecision("aceptado")}
+              onClick={() => elegir("aceptado")}
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold ${
                 decision === "aceptado" ? "border-emerald-600 bg-emerald-600 text-white" : "border-emerald-600 text-emerald-700"
               }`}
@@ -151,7 +133,7 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
             </button>
             <button
               type="button"
-              onClick={() => setDecision("rechazado")}
+              onClick={() => elegir("rechazado")}
               className={`rounded-xl border-2 px-3 py-3 text-sm font-bold ${
                 decision === "rechazado" ? "border-red-600 bg-red-600 text-white" : "border-red-300 text-red-700"
               }`}
@@ -185,6 +167,8 @@ export default function DecisionReserva({ token, numero, resumen, emailEnmascara
                 </span>
               </label>
 
+              {enviando && !info && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">Enviando el código a tu mail…</p>}
+              {info && <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">{info}</p>}
               <label className="block text-sm text-slate-700">
                 Código recibido por mail
                 <input
