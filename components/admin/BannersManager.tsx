@@ -88,6 +88,10 @@ function BannerForm({ proyectos, banner, onDone }: { proyectos: Proyecto[]; bann
           placeholder="https://..."
           className={inputClass}
         />
+        <p className="mt-1 text-xs text-brand-black/50">
+          Formato ancho: medida recomendada 1920 × 640 px (3:1). En el celular se muestra recortado a 16:9, así que dejá
+          los textos importantes en el centro.
+        </p>
       </div>
       {!cloudinaryListo && (
         <p className="-mt-2 text-xs text-brand-black/50 sm:col-span-2">
