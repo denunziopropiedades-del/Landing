@@ -260,22 +260,22 @@ function ProximoPago({
   const punit = punitoriosCalculados(cuota, contrato, hoy);
   const vencida = cuota.vencimiento < hoy;
   return (
-    <div className={`rounded-2xl p-5 shadow-sm ${vencida ? "bg-red-50" : "bg-white"}`}>
-      <p className="text-xs font-semibold uppercase text-slate-500">{vencida ? "Pago vencido" : "Próximo pago"}</p>
-      <p className="mt-1 text-3xl font-bold text-slate-900">{formatoMonto(totalCuota(cuota, contrato, hoy), contrato.moneda)}</p>
-      <p className="text-sm capitalize text-slate-600">
+    <div className={`rounded-2xl p-5 shadow-sm ${vencida ? "border border-[#ef4444] bg-[#b91c1c]" : "bg-white"}`}>
+      <p className={`text-xs font-semibold uppercase ${vencida ? "tracking-wider text-[#fee2e2]" : "text-slate-500"}`}>{vencida ? "Pago vencido" : "Próximo pago"}</p>
+      <p className={`mt-1 text-3xl font-bold ${vencida ? "text-[#ffffff]" : "text-slate-900"}`}>{formatoMonto(totalCuota(cuota, contrato, hoy), contrato.moneda)}</p>
+      <p className={`text-sm capitalize ${vencida ? "text-[#fee2e2]" : "text-slate-600"}`}>
         {nombrePeriodo(cuota.periodo)} · vence el {fechaCorta(cuota.vencimiento)}
       </p>
-      <div className="mt-2 space-y-0.5 text-xs text-slate-600">
+      <div className={`mt-2 space-y-0.5 text-xs ${vencida ? "text-[#fee2e2]" : "text-slate-600"}`}>
         <p>Alquiler: {formatoMonto(cuota.monto, contrato.moneda)}</p>
         {cuota.extras > 0 && (
           <p>
             {cuota.extrasDetalle || "Expensas / otros"}: {formatoMonto(cuota.extras, contrato.moneda)}
           </p>
         )}
-        {punit > 0 && <p className="text-red-700">Intereses por mora a hoy: {formatoMonto(punit, contrato.moneda)}</p>}
+        {punit > 0 && <p className={vencida ? "font-semibold text-[#ffffff]" : "text-red-700"}>Intereses por mora a hoy: {formatoMonto(punit, contrato.moneda)}</p>}
         {deuda > totalCuota(cuota, contrato, hoy) + 0.01 && (
-          <p className="font-semibold text-red-700">Deuda total vencida: {formatoMonto(deuda, contrato.moneda)}</p>
+          <p className={`font-semibold ${vencida ? "text-[#ffffff]" : "text-red-700"}`}>Deuda total vencida: {formatoMonto(deuda, contrato.moneda)}</p>
         )}
       </div>
       {mp && contrato.moneda === "ARS" ? (
@@ -286,7 +286,7 @@ function ProximoPago({
           Pagar con Mercado Pago
         </a>
       ) : null}
-      <p className="mt-3 text-xs text-slate-500">
+      <p className={`mt-3 text-xs ${vencida ? "text-[#fee2e2]" : "text-slate-500"}`}>
         También podés pagar por transferencia o en efectivo en la inmobiliaria. Si transferís, mandanos el comprobante por WhatsApp.
       </p>
     </div>
