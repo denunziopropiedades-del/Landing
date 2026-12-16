@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { cargarPortalCuotas } from "@/lib/mis-cuotas";
+import { cuentasParaCliente } from "@/lib/cuentas-pago";
+import { getDolarBlue } from "@/lib/dolar";
+import InstruccionesPago from "@/components/InstruccionesPago";
 
 export const metadata: Metadata = {
   title: "Mis cuotas",
@@ -62,6 +65,9 @@ export default async function MisCuotasPage({ params }: { params: Promise<{ toke
   const totalPagado = pagadas.reduce((s, c) => s + (c.montoPagadoUsd ?? c.montoUsd), 0);
   const saldo = pendientes.reduce((s, c) => s + c.montoUsd, 0);
   const deuda = vencidas.reduce((s, c) => s + c.montoUsd, 0);
+  // Instrucciones de pago para la cuota más vieja sin pagar (la vencida, o si no la próxima).
+  const aPagar = pendientes[0] ?? null;
+  const [cuentas, dolar] = aPagar ? await Promise.all([cuentasParaCliente(admin!, portal.proyectoId), getDolarBlue()]) : [null, null];
   const wa = `https://wa.me/5491127424512?text=${encodeURIComponent(`Hola, soy ${portal.nombre}. Consulta sobre mis cuotas${portal.proyecto ? ` de ${portal.proyecto}` : ""}.`)}`;
 
   return (
@@ -119,6 +125,17 @@ export default async function MisCuotasPage({ params }: { params: Promise<{ toke
             <p className="text-lg font-bold">¡Plan terminado!</p>
             <p className="text-sm">Abonaste todas las cuotas de tu plan.</p>
           </section>
+        )}
+
+        {aPagar && cuentas && (
+          <InstruccionesPago
+            cuotaNumero={aPagar.numero}
+            monto={aPagar.montoUsd}
+            monedaPlan={m}
+            honorario={portal.honorario && portal.honorario.moneda === m ? portal.honorario.monto : null}
+            cuentas={cuentas}
+            dolar={dolar ? { venta: dolar.venta, fecha: dolar.fecha } : null}
+          />
         )}
 
         {portal.cuotas.length === 0 ? (

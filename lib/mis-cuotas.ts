@@ -19,6 +19,7 @@ export type CuotaPortal = {
 
 export type PortalCuotas = {
   nombre: string;
+  proyectoId: string | null;
   proyecto: string | null;
   ubicacion: string | null;
   lotes: { manzana: string; numero: string; superficieM2: number | null }[];
@@ -36,7 +37,7 @@ export async function cargarPortalCuotas(admin: SupabaseClient, token: string): 
   const { data: l } = await admin
     .from("leads")
     .select(
-      `id, nombre, apellido, manzana, plan_financiacion, forma_pago,
+      `id, nombre, apellido, manzana, plan_financiacion, forma_pago, proyecto_id,
        proyectos(nombre, ubicacion),
        lotes(manzana, numero, superficie_m2),
        lead_lotes(lotes(manzana, numero, superficie_m2))`
@@ -77,6 +78,7 @@ export async function cargarPortalCuotas(admin: SupabaseClient, token: string): 
 
   return {
     nombre: [l.nombre, l.apellido].filter(Boolean).join(" "),
+    proyectoId: (l.proyecto_id as string | null) ?? null,
     proyecto: proyecto?.nombre ?? null,
     ubicacion: proyecto?.ubicacion ?? null,
     lotes,
