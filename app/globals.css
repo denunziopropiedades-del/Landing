@@ -73,25 +73,27 @@ html {
   letter-spacing: -0.01em;
 }
 
-/* Panel de administración: conserva la paleta y las tipografías de siempre (marino + lima, Inter + Montserrat). */
+/* Panel de administración: paleta de marca De Nunzio negro y dorado en versión clara (fondo marfil claro, menú negro, acentos dorados).
+   Mantiene las tipografías de siempre del panel. Los nombres green/gold se conservan por compatibilidad:
+   green = acento principal (botones y links en dorado oscuro, legible sobre blanco), gold = dorados de la marca. */
 .tema-panel {
   display: contents;
-  --color-brand-black: #0f1e3d;
-  --color-brand-black-soft: #192c4e;
-  --color-brand-green-50: #eef2f9;
-  --color-brand-green-950: #070f20;
-  --color-brand-green-900: #0b1630;
-  --color-brand-green-800: #0f1e3d;
-  --color-brand-green-700: #16294f;
-  --color-brand-green-600: #1f3a68;
-  --color-brand-green-500: #2b4c86;
-  --color-brand-gold-100: #ecfadf;
-  --color-brand-gold-300: #b5ef8e;
-  --color-brand-gold-400: #8de25f;
-  --color-brand-gold-500: #7bd43c;
-  --color-brand-gold-600: #5fb526;
-  --color-brand-gold-700: #3f7f15;
-  --color-brand-cream: #f3f5f9;
+  --color-brand-black: #0d0d0d;
+  --color-brand-black-soft: #1a1814;
+  --color-brand-green-50: #f6eedb;
+  --color-brand-green-950: #050505;
+  --color-brand-green-900: #0d0d0d;
+  --color-brand-green-800: #6e5424;
+  --color-brand-green-700: #8f6f30;
+  --color-brand-green-600: #a8843c;
+  --color-brand-green-500: #c9a24a;
+  --color-brand-gold-100: #f3e8cc;
+  --color-brand-gold-300: #ead9a8;
+  --color-brand-gold-400: #e6c77a;
+  --color-brand-gold-500: #c9a24a;
+  --color-brand-gold-600: #a8843c;
+  --color-brand-gold-700: #7a5c24;
+  --color-brand-cream: #f6f2ea;
 }
 
 /* Web pública: fondo negro, texto marfil, títulos en Cormorant Garamond y textos en Jost. */

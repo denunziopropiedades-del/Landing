@@ -15,10 +15,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#154a2e",
+  themeColor: "#0d0d0d",
 };
 
-// .tema-panel conserva en el panel la paleta y las tipografías de siempre (la web pública usa negro y dorado).
+// .tema-panel: el panel usa la paleta de marca negro y dorado en versión clara (la web pública usa la versión oscura).
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return <div className="tema-panel">{children}</div>;
 }

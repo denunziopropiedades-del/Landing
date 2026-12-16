@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Bot, Archive, Check, CheckCheck, Clock, MessageCircle, Plus, Search, Send, Trash2, Users, X } from "lucide-react";
+import { Bot, Archive, Check, CheckCheck, Clock, Maximize2, MessageCircle, Minimize2, PanelRight, Plus, Search, Send, Trash2, Users, X } from "lucide-react";
 import {
   archivarConversacionAction,
   borrarRespuestaRapidaAction,
@@ -149,6 +149,15 @@ export default function MensajesInbox({
   const [nuevaResp, setNuevaResp] = useState({ titulo: "", texto: "" });
   const finChat = useRef<HTMLDivElement>(null);
   const [verLista, setVerLista] = useState(true); // celular: lista o chat
+  // Vista: chat a pantalla completa y ficha del cliente a demanda (en pantallas medianas), para leer cómodo.
+  const [ampliado, setAmpliado] = useState(false);
+  const [verFicha, setVerFicha] = useState(false);
+  useEffect(() => {
+    if (!ampliado) return;
+    const salir = (e: KeyboardEvent) => e.key === "Escape" && setAmpliado(false);
+    window.addEventListener("keydown", salir);
+    return () => window.removeEventListener("keydown", salir);
+  }, [ampliado]);
 
   const abierta = conversaciones.find((c) => c.id === abiertaId) ?? null;
 
@@ -352,9 +361,13 @@ export default function MensajesInbox({
         ))}
       </div>
 
-      <div className="flex h-[calc(100vh-13rem)] min-h-[520px] overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
+      <div
+        className={`flex overflow-hidden bg-white ${
+          ampliado ? "fixed inset-0 z-50" : "h-[calc(100dvh-3rem)] min-h-[560px] rounded-xl border border-black/5 shadow-sm"
+        }`}
+      >
         {/* Lista de conversaciones */}
-        <div className={`${verLista ? "flex" : "hidden"} w-full flex-col border-r border-black/5 md:flex md:w-80 lg:w-96`}>
+        <div className={`${verLista ? "flex" : "hidden"} w-full flex-col border-r border-black/5 md:flex md:w-72 2xl:w-96`}>
           <div className="flex flex-wrap gap-1.5 p-3">
             {chips.map((ch) => (
               <button
@@ -516,21 +529,22 @@ export default function MensajesInbox({
                   ← Volver
                 </button>
                 <Avatar c={abierta} />
-                <div className="min-w-0">
+                <div className="min-w-[7rem] flex-1">
                   <b className="block truncate text-[15px] text-brand-black">{abierta.nombre || numeroLindo(abierta.telefono) || "Sin nombre"}</b>
                   <small className="text-xs text-brand-black/60">{abierta.telefono ? `+${abierta.telefono.replace(/\D/g, "")}` : estilo(abierta.canal.tipo).nombre}</small>
                 </div>
                 <span
-                  className={`ml-auto hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold sm:flex ${estilo(abierta.canal.tipo).chip}`}
+                  className={`ml-auto hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold 2xl:flex ${estilo(abierta.canal.tipo).chip}`}
+                  title={`Entró por ${nombreCanal(abierta.canal)}`}
                 >
                   <PuntoCanal tipo={abierta.canal.tipo} />
-                  Entró por {nombreCanal(abierta.canal)}
+                  {abierta.canal.tipo === "whatsapp" ? numeroLindo(abierta.canal.numero) || "WhatsApp" : estilo(abierta.canal.tipo).nombre}
                 </span>
                 {asistente && (
                   <button
                     onClick={alternarAsistente}
                     title={asistente.pausado ? "El asistente no responde en este chat. Tocá para reactivarlo." : "Tocá para pausar el asistente en este chat"}
-                    className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${asistente.pausado ? "bg-black/5 text-brand-black/50" : "bg-[#e9f9ef] text-[#128c4a]"}`}
+                    className={`ml-auto flex shrink-0 2xl:ml-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${asistente.pausado ? "bg-black/5 text-brand-black/50" : "bg-[#e9f9ef] text-[#128c4a]"}`}
                   >
                     <Bot className="h-3.5 w-3.5" />
                     {asistente.pausado ? "IA pausada" : "IA activa"}
@@ -539,19 +553,34 @@ export default function MensajesInbox({
                 <button onClick={archivar} title={abierta.archivada ? "Desarchivar" : "Archivar"} className="rounded-lg p-2 text-brand-black/50 hover:bg-brand-cream">
                   <Archive className="h-4 w-4" />
                 </button>
+                <button
+                  onClick={() => setVerFicha((v) => !v)}
+                  title={verFicha ? "Ocultar la ficha del cliente" : "Ver la ficha del cliente"}
+                  className={`hidden rounded-lg p-2 xl:block 2xl:hidden ${verFicha ? "bg-brand-cream text-brand-black" : "text-brand-black/50 hover:bg-brand-cream"}`}
+                >
+                  <PanelRight className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setAmpliado((v) => !v)}
+                  title={ampliado ? "Salir de pantalla completa (Esc)" : "Ver el chat a pantalla completa"}
+                  className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-black/10 px-2.5 py-1.5 text-xs font-semibold text-brand-black hover:bg-brand-cream md:flex"
+                >
+                  {ampliado ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  {ampliado ? "Achicar" : "Ampliar"}
+                </button>
               </div>
 
-              <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4 sm:px-8">
+              <div className="min-h-[200px] flex-1 space-y-2.5 overflow-y-auto px-4 py-4 sm:px-8">
                 {mensajes.map((m) => (
                   <div key={m.id} className={`flex ${m.direccion === "saliente" ? "justify-end" : "justify-start"}`}>
                     <div
-                      className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-[13.8px] leading-snug shadow-sm sm:max-w-[62%] ${
+                      className={`max-w-[88%] rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed shadow-sm sm:max-w-[75%] ${
                         m.direccion === "saliente" ? "rounded-br-md bg-[#dcf5c8]" : "rounded-bl-md bg-white"
                       }`}
                     >
                       <Adjunto m={m} />
                       {m.texto && <p className="whitespace-pre-wrap break-words">{m.texto}</p>}
-                      <p className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-brand-black/50">
+                      <p className="mt-0.5 flex items-center justify-end gap-1 text-[11.5px] text-brand-black/50">
                         {m.direccion === "saliente" &&
                           (m.enviadoDesde === "asistente" ? "🤖 asistente ·" : m.enviadoDesde === "celular" ? "desde el celular ·" : m.enviadoPor ? `${m.enviadoPor} ·` : "")}
                         {hora(m.creadoEn)} <EstadoEnvio m={m} />
@@ -564,9 +593,9 @@ export default function MensajesInbox({
               </div>
 
               {/* Respuestas rápidas */}
-              <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+              <div className="flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-2 pt-1">
                 {respuestas.map((r) => (
-                  <span key={r.id} className="flex items-center rounded-full border border-black/10 bg-white text-xs font-semibold text-brand-green-600">
+                  <span key={r.id} className="flex shrink-0 items-center whitespace-nowrap rounded-full border border-black/10 bg-white text-xs font-semibold text-brand-green-600">
                     <button onClick={() => setTexto((t) => (t ? `${t}\n${r.texto}` : r.texto))} className="px-3 py-1.5" title={r.texto}>
                       {r.titulo}
                     </button>
@@ -580,7 +609,7 @@ export default function MensajesInbox({
                 {puedeEditarRespuestas && (
                   <button
                     onClick={() => setEditandoRespuestas((v) => !v)}
-                    className="rounded-full border border-dashed border-black/20 px-3 py-1.5 text-xs font-semibold text-brand-black/60"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-dashed border-black/20 px-3 py-1.5 text-xs font-semibold text-brand-black/60"
                   >
                     {editandoRespuestas ? <X className="inline h-3.5 w-3.5" /> : <Plus className="inline h-3.5 w-3.5" />} Respuestas
                   </button>
@@ -617,7 +646,7 @@ export default function MensajesInbox({
                   <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#128c4a]">
                     <Bot className="h-3.5 w-3.5" /> Respuesta sugerida por el asistente
                   </p>
-                  <p className="whitespace-pre-wrap text-sm text-brand-black/80">{asistente.borrador}</p>
+                  <p className="max-h-[4.5rem] overflow-y-auto whitespace-pre-wrap text-sm text-brand-black/80">{asistente.borrador}</p>
                   <div className="mt-2 flex gap-2">
                     <button onClick={usarBorrador} className="rounded-md bg-[#25d366] px-3 py-1 text-xs font-bold text-white">
                       Usar (podés editarla)
@@ -692,7 +721,7 @@ export default function MensajesInbox({
 
         {/* Ficha del cliente */}
         {abierta && (
-          <div className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-black/5 p-5 xl:flex">
+          <div className={`hidden w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-black/5 p-5 2xl:flex 2xl:w-80 ${verFicha ? "xl:flex" : ""}`}>
             <h3 className="text-xs font-bold uppercase tracking-wide text-brand-black/50">Ficha del cliente</h3>
             {!lead ? (
               <p className="text-sm text-brand-black/60">
