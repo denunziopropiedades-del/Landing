@@ -17,8 +17,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { Recurso?: string } | null;
   const recurso = String(body?.Recurso ?? "");
   const m = recurso.match(/^\/?mensajes\/(\d{1,15})$/i);
-  if (!m) return NextResponse.json({ error: "Notificación inválida" }, { status: 400 });
-  if (!argenpropConfigurado()) return NextResponse.json({ error: "Argenprop sin configurar" }, { status: 503 });
+  // Argenprop valida la URL con un POST de prueba: siempre respondemos 200 para no rechazarla.
+  if (!m) return NextResponse.json({ ok: true, ignorado: "Sin mensaje" });
+  if (!argenpropConfigurado()) return NextResponse.json({ ok: true, ignorado: "Argenprop sin configurar" });
 
   const db = await getSupabaseAdminClient();
   if (!db) return NextResponse.json({ error: "Base no disponible" }, { status: 503 });
@@ -32,7 +33,8 @@ export async function POST(request: Request) {
   try {
     msg = await api(db, "GET", `/mensajes/${idMensaje}`);
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "No se pudo leer el mensaje" }, { status: 502 });
+    console.error("Argenprop callback", idMensaje, e);
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "No se pudo leer el mensaje" });
   }
 
   const nombre = (campo(msg, "Nombre", "NombreContacto", "NombreInteresado", "Name") ?? "Consulta de Argenprop").slice(0, 120);
