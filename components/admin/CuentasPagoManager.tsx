@@ -38,7 +38,7 @@ export default function CuentasPagoManager({ iniciales, proyectos }: { iniciales
       setCuentas((prev) => prev.filter((x) => x.id !== c.id));
     });
   };
-  const campo = "rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-sm";
+  const campo = "w-full min-w-0 rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-sm";
 
   return (
     <div className="mb-6 rounded-2xl border border-black/5 bg-white shadow-sm">
@@ -100,7 +100,7 @@ export default function CuentasPagoManager({ iniciales, proyectos }: { iniciales
 
           <div className="rounded-xl bg-brand-cream p-3">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-black/55">{form.id ? "Editar cuenta" : "Agregar cuenta"}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select value={form.proyectoId} onChange={(e) => setForm({ ...form, proyectoId: e.target.value })} className={campo}>
                 <option value="">De Nunzio (mía)</option>
                 {proyectos.map((p) => (
