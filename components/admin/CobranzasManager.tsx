@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import DescargarPagares from "@/components/admin/DescargarPagares";
 import {
   agregarCuotaAction,
@@ -124,8 +124,14 @@ function FilaCuota({ cuota, honorario, faltaDespues }: { cuota: Cuota; honorario
   };
 
   return (
-    <tr className="border-b border-black/5 last:border-0">
-      <td className="px-3 py-2 text-brand-black/70">{cuota.numero}</td>
+    <tr className="border-b border-black/5 transition-colors last:border-0 even:bg-[#faf6ec] hover:bg-brand-gold-100/60">
+      <td
+        className={`border-l-4 px-3 py-2 font-medium text-brand-black/70 ${
+          cuota.pagada ? "border-l-emerald-500" : cuota.diasMora > 0 ? "border-l-red-500" : "border-l-transparent"
+        }`}
+      >
+        {cuota.numero}
+      </td>
       <td className="px-3 py-2 text-brand-black/70">
         {modificando ? (
           <input
@@ -172,9 +178,11 @@ function FilaCuota({ cuota, honorario, faltaDespues }: { cuota: Cuota; honorario
       <td className="px-3 py-2">
         {cuota.pagada ? (
           <span className="inline-flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-brand-green-700/10 px-2.5 py-0.5 text-xs font-medium text-brand-green-700">
-              Pagada {cuota.pagadoEn ? `— ${formatearFecha(cuota.pagadoEn.slice(0, 10))}` : ""}
-              {cuota.medioPago ? ` (${LABEL_MEDIO_PAGO[cuota.medioPago]})` : ""}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              Pagada
+              {cuota.pagadoEn ? <span className="font-medium text-emerald-700/80">· {formatearFecha(cuota.pagadoEn.slice(0, 10))}</span> : null}
+              {cuota.medioPago ? <span className="font-medium text-emerald-700/80">· {LABEL_MEDIO_PAGO[cuota.medioPago]}</span> : null}
             </span>
             {pidiendoClave ? (
               <span className="inline-flex items-center gap-1">
@@ -202,11 +210,15 @@ function FilaCuota({ cuota, honorario, faltaDespues }: { cuota: Cuota; honorario
             )}
           </span>
         ) : cuota.diasMora > 0 ? (
-          <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+            <AlertCircle className="h-4 w-4 shrink-0" />
             {cuota.diasMora} día{cuota.diasMora === 1 ? "" : "s"} de mora
           </span>
         ) : (
-          <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-xs font-medium text-brand-black/50">Pendiente</span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-black/[0.04] px-2.5 py-1 text-xs font-semibold text-brand-black/55 ring-1 ring-black/10">
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            Pendiente
+          </span>
         )}
       </td>
       <td className="px-3 py-2 text-right">
@@ -541,16 +553,31 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
   const loteTexto = cliente.lotes.map((l) => `Lote ${l.numero}`).join(", ");
   const monedaPlan: MonedaHonorario = cliente.planFinanciacion?.moneda === "ARS" ? "ARS" : "USD";
   const totalCobrado = cuotas.filter((c) => c.pagada).reduce((acc, c) => acc + montoCobrado(c), 0);
+  const avance = cuotas.length ? Math.round((pagadas / cuotas.length) * 100) : 0;
+  const estadoCliente =
+    cuotas.length === 0 ? "sin_cuotas" : enMora > 0 ? "mora" : pagadas === cuotas.length ? "cancelado" : "al_dia";
+  const ESTADO_TARJETA = {
+    mora: { barra: "border-l-red-500", chip: "bg-red-50 text-red-700 ring-red-200", texto: "En mora", Icono: AlertCircle },
+    al_dia: { barra: "border-l-emerald-500", chip: "bg-emerald-50 text-emerald-700 ring-emerald-200", texto: "Al día", Icono: CheckCircle2 },
+    cancelado: { barra: "border-l-emerald-600", chip: "bg-emerald-600 text-white ring-emerald-600", texto: "Plan cancelado", Icono: CheckCircle2 },
+    sin_cuotas: { barra: "border-l-amber-400", chip: "bg-amber-50 text-amber-700 ring-amber-200", texto: "Sin cuotas", Icono: Clock },
+  }[estadoCliente];
 
   return (
-    <div className="rounded-2xl border border-black/5 bg-white shadow-sm">
+    <div className={`overflow-hidden rounded-2xl border border-l-4 border-black/5 bg-white shadow-sm transition-shadow hover:shadow-md ${ESTADO_TARJETA.barra}`}>
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
         className="flex w-full items-center justify-between gap-3 p-4 text-left"
       >
         <div>
-          <p className="text-sm font-semibold text-brand-black">{nombreCompleto}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-brand-black">
+            {nombreCompleto}
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${ESTADO_TARJETA.chip}`}>
+              <ESTADO_TARJETA.Icono className="h-3.5 w-3.5" />
+              {ESTADO_TARJETA.texto}
+            </span>
+          </p>
           <p className="text-xs text-brand-black/50">
             {cliente.proyectoNombre}
             {cliente.manzana ? ` — Manzana ${cliente.manzana}` : ""}
@@ -564,6 +591,11 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
                 {pagadas}/{cuotas.length} cuotas pagadas
                 {proximaPendiente ? ` · próx. vence ${formatearFecha(proximaPendiente.vencimiento)}` : ""}
               </p>
+            ) : null}
+            {cuotas.length > 0 ? (
+              <div className="my-1 ml-auto h-1.5 w-44 overflow-hidden rounded-full bg-black/[0.07]" title={`${avance}% del plan pagado`}>
+                <div className={`h-full rounded-full ${enMora > 0 ? "bg-red-400" : "bg-emerald-500"}`} style={{ width: `${avance}%` }} />
+              </div>
             ) : null}
             {cuotas.length > 0 && honorario ? (
               <p className="text-xs font-semibold text-brand-green-700">
@@ -713,8 +745,8 @@ function TarjetaCliente({ cliente }: { cliente: ClienteCobranzas }) {
             <div className="overflow-x-auto border-t border-black/5">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs font-medium uppercase tracking-wide text-brand-black/40">
-                    <th className="px-3 py-2">N.º</th>
+                  <tr className="border-b border-brand-gold-500/40 bg-brand-cream text-left text-xs font-semibold uppercase tracking-wide text-brand-black/55">
+                    <th className="border-l-4 border-l-transparent px-3 py-2">N.º</th>
                     <th className="px-3 py-2">Vencimiento</th>
                     <th className="px-3 py-2 text-right">Cuota</th>
                     {honorario && (
