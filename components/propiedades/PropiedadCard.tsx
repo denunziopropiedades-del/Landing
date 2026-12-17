@@ -12,7 +12,7 @@ export default function PropiedadCard({ propiedad: p }: { propiedad: Propiedad }
       ? "Venta"
       : "Alquiler";
   const vendido = p.vendido;
-  const colorOp = vendido ? "bg-red-600" : rural ? "bg-[#7a5a1c]" : p.operacion === "venta" ? "bg-brand-green-700" : "bg-[#2f5d8a]";
+  const colorOp = vendido ? "bg-red-600 text-white" : "border border-[#0D0D0D] bg-[#FFD60A] text-[#0D0D0D]";
   const etiquetaFoto = p.etiquetas[0];
   const condiciones = [
     p.situacion ? { t: labelSituacion(p.situacion)!, c: p.situacion === "escritura" ? "bg-brand-green-700/10 text-brand-green-700" : "bg-amber-100 text-amber-900" } : null,
@@ -40,7 +40,7 @@ export default function PropiedadCard({ propiedad: p }: { propiedad: Propiedad }
             {rural ? <Wheat className="h-14 w-14" /> : <House className="h-14 w-14" />}
           </div>
         )}
-        <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-white ${colorOp}`}>
+        <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide ${colorOp}`}>
           {vendido ? labelVendido(p) : etiquetaOp}
         </span>
         {vendido && (
