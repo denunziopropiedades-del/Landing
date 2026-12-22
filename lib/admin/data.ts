@@ -452,6 +452,8 @@ export async function getLeads(): Promise<Lead[]> {
     telefono: l.telefono,
     mensaje: l.mensaje ?? undefined,
     manzana: l.manzana ?? undefined,
+    partidoCodigo: (l.partido_codigo as string | null) ?? null,
+    partida: (l.partida as string | null) ?? null,
     observaciones: l.observaciones ?? "",
     estado: l.estado,
     asignadoA: l.asignado_a,

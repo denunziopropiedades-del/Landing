@@ -12,6 +12,7 @@ import {
   actualizarFormaPagoLeadAction,
   actualizarObservacionesLeadAction,
   actualizarPagoLeadAction,
+  actualizarPartidaLeadAction,
   actualizarSexoLeadAction,
   asignarLeadAction,
   asignarLoteLeadAction,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/admin/actions";
 import { buildWhatsappClienteUrl } from "@/lib/whatsapp";
 import { formatMoneda } from "@/lib/utils";
+import { nombrePartido, normalizarCodigoPartido, separarPartida } from "@/lib/partidos";
 import type { EstadoLead, Lead, Lote, Perfil, PlanFinanciacionFijo, Proyecto, Rol } from "@/types/site";
 import PlanFinanciacionCampos, { planAEditable, type PlanEditable } from "@/components/admin/PlanFinanciacionCampos";
 import LinkFirmaEscribania from "@/components/admin/LinkFirmaEscribania";
@@ -79,6 +81,8 @@ function LeadCard({
   const [dni, setDni] = useState(lead.dni ?? "");
   const [email, setEmail] = useState(lead.email);
   const [telefono, setTelefono] = useState(lead.telefono);
+  const [partidoCodigo, setPartidoCodigo] = useState(lead.partidoCodigo ?? "");
+  const [partida, setPartida] = useState(lead.partida ?? "");
   const [observaciones, setObservaciones] = useState(lead.observaciones);
   const [numeroTransaccion, setNumeroTransaccion] = useState(lead.numeroTransaccion ?? "");
   const [importeCobrado, setImporteCobrado] = useState(lead.importeCobrado?.toString() ?? "");
@@ -117,6 +121,24 @@ function LeadCard({
       actualizarDatosContactoLeadAction(lead.id, { nombre, apellido, dni, email, telefono }).then((res) => {
         if (!res.ok) alert(`No se pudieron guardar los datos de contacto: ${res.error}`);
         else onActualizado(lead.id, { nombre, apellido: apellido || undefined, dni: dni || undefined, email, telefono });
+      });
+    });
+  };
+
+  // Municipio por código de ARBA (129 = Presidente Perón) y número de partida.
+  // Si se pega la partida completa ("129-12345") se separa sola.
+  const municipio = nombrePartido(partidoCodigo);
+  const guardarPartida = () => {
+    const separada = separarPartida(partida);
+    const codigo = separada.codigo ?? normalizarCodigoPartido(partidoCodigo);
+    setPartidoCodigo(codigo);
+    setPartida(separada.partida);
+    if (codigo && !nombrePartido(codigo)) return; // el aviso se ve debajo del campo
+    if (codigo === (lead.partidoCodigo ?? "") && separada.partida === (lead.partida ?? "")) return;
+    startTransition(() => {
+      actualizarPartidaLeadAction(lead.id, codigo, separada.partida).then((res) => {
+        if (!res.ok) alert(`No se pudo guardar la partida: ${res.error}`);
+        else onActualizado(lead.id, { partidoCodigo: codigo || null, partida: separada.partida || null });
       });
     });
   };
@@ -528,6 +550,34 @@ function LeadCard({
               ))}
             </div>
           )}
+
+          <div>
+            <label className="mb-1 block text-[11px] font-medium text-brand-black/50">Municipio (código) y partida</label>
+            <div className="flex items-center gap-1.5">
+              <input
+                value={partidoCodigo}
+                onChange={(e) => setPartidoCodigo(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                onBlur={guardarPartida}
+                inputMode="numeric"
+                placeholder="129"
+                aria-label="Código de municipio"
+                className="w-14 shrink-0 rounded-lg border border-black/10 px-2 py-1 text-center text-xs"
+              />
+              <input
+                value={partida}
+                onChange={(e) => setPartida(e.target.value)}
+                onBlur={guardarPartida}
+                placeholder="N° de partida"
+                aria-label="Número de partida"
+                className="w-full min-w-0 rounded-lg border border-black/10 px-2 py-1 text-xs"
+              />
+            </div>
+            {municipio ? (
+              <p className="mt-1 text-[11px] font-medium text-brand-black/70">{municipio}</p>
+            ) : partidoCodigo.length === 3 ? (
+              <p className="mt-1 text-[11px] font-medium text-red-600">Ese código de municipio no existe.</p>
+            ) : null}
+          </div>
 
           <div className="space-y-1.5">
             <label className="mb-1 block text-[11px] font-medium text-brand-black/50">

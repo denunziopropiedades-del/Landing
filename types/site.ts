@@ -220,6 +220,9 @@ export type Lead = {
   telefono: string;
   mensaje?: string;
   manzana?: string;
+  /** Código de municipio de ARBA ("129" = Presidente Perón) y número de partida inmobiliaria. */
+  partidoCodigo?: string | null;
+  partida?: string | null;
   observaciones: string;
   estado: EstadoLead;
   asignadoA: string | null;

@@ -1,5 +1,6 @@
 "use server";
 
+import { nombrePartido, normalizarCodigoPartido } from "@/lib/partidos";
 import { enviarEtapaCrm } from "@/lib/meta-capi";
 import { normalizarUrlVideo } from "@/lib/videos";
 import { normalizarLinkMaps } from "@/lib/geo";
@@ -1748,6 +1749,34 @@ export async function actualizarDatosContactoLeadAction(
       .eq("id", id);
     if (error) throw new Error(error.message);
     await registrarActividad(actor, "actualizar", "lead", id, { ...(await contextoLead(admin, id)), datosContacto: true });
+    revalidatePath("/admin/crm");
+    revalidatePath("/admin/consultas");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Municipio (código de ARBA) y número de partida inmobiliaria del inmueble de la ficha. */
+export async function actualizarPartidaLeadAction(id: string, codigo: string, partida: string): Promise<ActionResult> {
+  try {
+    const actor = await requireRole("administrador", "supervisor", "vendedor");
+    await verificarPropiedadLead(actor.id, actor.rol, id);
+    const partidoCodigo = normalizarCodigoPartido(codigo);
+    if (partidoCodigo && !nombrePartido(partidoCodigo))
+      return { ok: false, error: `El código de municipio "${codigo}" no existe.` };
+
+    const admin = (await getSupabaseAdminClient())!;
+    const { error } = await admin
+      .from("leads")
+      .update({
+        partido_codigo: partidoCodigo || null,
+        partida: partida.trim().slice(0, 40) || null,
+        actualizado_en: new Date().toISOString(),
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    await registrarActividad(actor, "actualizar", "lead", id, { ...(await contextoLead(admin, id)), partida: true });
     revalidatePath("/admin/crm");
     revalidatePath("/admin/consultas");
     return { ok: true };
