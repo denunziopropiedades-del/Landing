@@ -2,6 +2,7 @@
 
 import DescargarPagares from "@/components/admin/DescargarPagares";
 import { useMemo, useState, useTransition } from "react";
+import { nombrePartido, normalizarCodigoPartido, separarPartida } from "@/lib/partidos";
 import { useRouter } from "next/navigation";
 import {
   anularDocAction,
@@ -678,6 +679,9 @@ function NuevaReserva({
     clienteEmail: "",
     clienteTelefono: "",
     inmueble: "",
+    barrio: "",
+    partidoCodigo: "",
+    partida: "",
     valorVenta: "",
     monedaVenta: "USD",
     importeReserva: "",
@@ -708,6 +712,9 @@ function NuevaReserva({
       clienteEmail: l.email ?? "",
       clienteTelefono: l.telefono ?? "",
       inmueble: l.inmueble || f.inmueble,
+      partidoCodigo: l.partidoCodigo ?? "",
+      partida: l.partida ?? "",
+      barrio: l.barrio ?? "",
       valorVenta: l.precioUsd ? String(l.precioUsd) : f.valorVenta,
     });
   };
@@ -749,6 +756,38 @@ function NuevaReserva({
       </Campo>
       <Campo label="Inmueble *" className="sm:col-span-2">
         <input value={f.inmueble} onChange={set("inmueble")} required placeholder="Ej: Lote 12 – Manzana 4, Las Liebres - San Vicente" className={input} />
+      </Campo>
+      <Campo label="Barrio (opcional)">
+        <input value={f.barrio} onChange={set("barrio")} maxLength={120} placeholder="Escribilo a mano" className={input} />
+      </Campo>
+      <Campo label="Municipio (código) y partida (opcional)">
+        <div className="flex gap-1">
+          <input
+            value={f.partidoCodigo}
+            onChange={(e) => setF({ ...f, partidoCodigo: e.target.value.replace(/\D/g, "").slice(0, 3) })}
+            onBlur={() => setF({ ...f, partidoCodigo: normalizarCodigoPartido(f.partidoCodigo) })}
+            inputMode="numeric"
+            placeholder="129"
+            aria-label="Código de municipio"
+            className="w-16 shrink-0 rounded-lg border border-black/10 px-2 text-center text-sm"
+          />
+          <input
+            value={f.partida}
+            onChange={set("partida")}
+            onBlur={() => {
+              const s = separarPartida(f.partida);
+              setF({ ...f, partida: s.partida, partidoCodigo: s.codigo ?? f.partidoCodigo });
+            }}
+            placeholder="N° de partida"
+            aria-label="Número de partida"
+            className={input}
+          />
+        </div>
+        {nombrePartido(f.partidoCodigo) ? (
+          <span className="mt-1 block text-xs font-medium text-brand-black/70">{nombrePartido(f.partidoCodigo)}</span>
+        ) : f.partidoCodigo.length === 3 ? (
+          <span className="mt-1 block text-xs font-medium text-red-600">Ese código de municipio no existe.</span>
+        ) : null}
       </Campo>
       <Campo label="Valor de venta">
         <div className="flex gap-1">

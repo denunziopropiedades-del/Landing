@@ -9,6 +9,7 @@ import {
   textoHonorariosAutorizacion,
   clausulasAutorizacion,
   textoHonorariosReserva,
+  filasUbicacionReserva,
   type DatosAutorizacionVenta,
   type DatosLibreDeuda,
   type DatosReserva,
@@ -381,6 +382,7 @@ async function generarPdfPasada(d: DocEmitido, firmaCliente: FirmaCliente | null
     recuadroImporte(doc, r.importeReserva, r.monedaReserva);
 
     titulo(doc, "Datos de la operación");
+    for (const u of filasUbicacionReserva(r)) fila(doc, u.etiqueta, u.valor);
     if (d.clienteEmail) fila(doc, "Email del cliente", d.clienteEmail, false);
     if (d.clienteTelefono) fila(doc, "Teléfono del cliente", d.clienteTelefono, false);
     if (r.valorVenta && r.monedaVenta === r.monedaReserva) fila(doc, "Saldo de precio", monto(r.valorVenta - r.importeReserva, r.monedaVenta));

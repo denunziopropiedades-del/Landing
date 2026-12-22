@@ -1757,8 +1757,8 @@ export async function actualizarDatosContactoLeadAction(
   }
 }
 
-/** Municipio (código de ARBA) y número de partida inmobiliaria del inmueble de la ficha. */
-export async function actualizarPartidaLeadAction(id: string, codigo: string, partida: string): Promise<ActionResult> {
+/** Barrio, municipio (código de ARBA) y número de partida inmobiliaria del inmueble de la ficha. */
+export async function actualizarPartidaLeadAction(id: string, codigo: string, partida: string, barrio: string): Promise<ActionResult> {
   try {
     const actor = await requireRole("administrador", "supervisor", "vendedor");
     await verificarPropiedadLead(actor.id, actor.rol, id);
@@ -1772,6 +1772,7 @@ export async function actualizarPartidaLeadAction(id: string, codigo: string, pa
       .update({
         partido_codigo: partidoCodigo || null,
         partida: partida.trim().slice(0, 40) || null,
+        barrio: barrio.trim().slice(0, 120) || null,
         actualizado_en: new Date().toISOString(),
       })
       .eq("id", id);

@@ -454,6 +454,7 @@ export async function getLeads(): Promise<Lead[]> {
     manzana: l.manzana ?? undefined,
     partidoCodigo: (l.partido_codigo as string | null) ?? null,
     partida: (l.partida as string | null) ?? null,
+    barrio: (l.barrio as string | null) ?? null,
     observaciones: l.observaciones ?? "",
     estado: l.estado,
     asignadoA: l.asignado_a,

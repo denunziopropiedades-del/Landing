@@ -1,5 +1,6 @@
 "use server";
 
+import { nombrePartido, normalizarCodigoPartido, separarPartida } from "@/lib/partidos";
 import { asegurarLeadDeReserva, quitarSenaDeLead, volcarSenaEnLead } from "@/lib/docs-clientes/sena-lead";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -103,6 +104,9 @@ export type CandidatoLead = {
   telefono: string | null;
   dni: string | null;
   inmueble: string;
+  partidoCodigo: string | null;
+  partida: string | null;
+  barrio: string | null;
   proyecto: string | null;
   precioUsd: number | null;
   financiado: boolean;
@@ -140,7 +144,7 @@ export async function getDatosDocsClientes(): Promise<DatosPanelDocs> {
     ids.length ? a.from("doc_decisiones").select("*").in("documento_id", ids).order("creado_en", { ascending: false }) : Promise.resolve({ data: [] }),
     a
       .from("leads")
-      .select("id, nombre, apellido, email, telefono, dni, manzana, forma_pago, estado, proyectos(nombre), lotes(manzana, numero, precio_usd), lead_lotes(lotes(manzana, numero, precio_usd))")
+      .select("id, nombre, apellido, email, telefono, dni, manzana, partido_codigo, partida, barrio, forma_pago, estado, proyectos(nombre), lotes(manzana, numero, precio_usd), lead_lotes(lotes(manzana, numero, precio_usd))")
       .not("estado", "eq", "descartado")
       .order("actualizado_en", { ascending: false })
       .limit(1000),
@@ -185,6 +189,9 @@ export async function getDatosDocsClientes(): Promise<DatosPanelDocs> {
       telefono: (l.telefono as string) || null,
       dni: (l.dni as string) || null,
       inmueble: [loteTxt, proyecto].filter(Boolean).join(", "),
+      partidoCodigo: (l.partido_codigo as string) || null,
+      partida: (l.partida as string) || null,
+      barrio: (l.barrio as string) || null,
       proyecto: proyecto || null,
       precioUsd: lotes.length ? lotes.reduce((s, x) => s + Number(x.precio_usd ?? 0), 0) || null : null,
       financiado: l.forma_pago === "financiado",
@@ -351,8 +358,14 @@ export async function emitirReservaAction(d: Record<string, string>): Promise<R<
     if (!vence || vence < hoyAr()) throw new AdminActionError("Indicá hasta cuándo es válida la reserva (fecha de hoy en adelante).");
     if (acepta && !mail) throw new AdminActionError("Para que el cliente pueda aceptar online hace falta su email (ahí le llega el código).");
     const condiciones = t(d.condiciones, 8000) ?? CONDICIONES_BASE;
+    const separada = separarPartida(d.partida ?? "");
+    const partidoCodigo = separada.codigo ?? normalizarCodigoPartido(d.partidoCodigo ?? "");
+    if (partidoCodigo && !nombrePartido(partidoCodigo)) throw new AdminActionError(`El código de municipio "${d.partidoCodigo}" no existe.`);
     const datos: DatosReserva = {
       inmueble,
+      barrio: t(d.barrio, 120),
+      partidoCodigo: partidoCodigo || null,
+      partida: t(separada.partida, 40),
       valorVenta: n(d.valorVenta),
       monedaVenta: d.monedaVenta === "ARS" ? "ARS" : "USD",
       importeReserva: importe,

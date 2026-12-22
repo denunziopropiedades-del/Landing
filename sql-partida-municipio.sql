@@ -5,3 +5,4 @@
 
 alter table leads add column if not exists partido_codigo text;
 alter table leads add column if not exists partida text;
+alter table leads add column if not exists barrio text;

@@ -83,6 +83,7 @@ function LeadCard({
   const [telefono, setTelefono] = useState(lead.telefono);
   const [partidoCodigo, setPartidoCodigo] = useState(lead.partidoCodigo ?? "");
   const [partida, setPartida] = useState(lead.partida ?? "");
+  const [barrio, setBarrio] = useState(lead.barrio ?? "");
   const [observaciones, setObservaciones] = useState(lead.observaciones);
   const [numeroTransaccion, setNumeroTransaccion] = useState(lead.numeroTransaccion ?? "");
   const [importeCobrado, setImporteCobrado] = useState(lead.importeCobrado?.toString() ?? "");
@@ -134,11 +135,11 @@ function LeadCard({
     setPartidoCodigo(codigo);
     setPartida(separada.partida);
     if (codigo && !nombrePartido(codigo)) return; // el aviso se ve debajo del campo
-    if (codigo === (lead.partidoCodigo ?? "") && separada.partida === (lead.partida ?? "")) return;
+    if (codigo === (lead.partidoCodigo ?? "") && separada.partida === (lead.partida ?? "") && barrio.trim() === (lead.barrio ?? "")) return;
     startTransition(() => {
-      actualizarPartidaLeadAction(lead.id, codigo, separada.partida).then((res) => {
-        if (!res.ok) alert(`No se pudo guardar la partida: ${res.error}`);
-        else onActualizado(lead.id, { partidoCodigo: codigo || null, partida: separada.partida || null });
+      actualizarPartidaLeadAction(lead.id, codigo, separada.partida, barrio).then((res) => {
+        if (!res.ok) alert(`No se pudo guardar barrio, municipio o partida: ${res.error}`);
+        else onActualizado(lead.id, { partidoCodigo: codigo || null, partida: separada.partida || null, barrio: barrio.trim() || null });
       });
     });
   };
@@ -552,6 +553,15 @@ function LeadCard({
           )}
 
           <div>
+            <input
+              value={barrio}
+              onChange={(e) => setBarrio(e.target.value)}
+              onBlur={guardarPartida}
+              maxLength={120}
+              placeholder="Barrio (escribilo a mano)"
+              aria-label="Barrio"
+              className="mb-1.5 w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
+            />
             <label className="mb-1 block text-[11px] font-medium text-brand-black/50">Municipio (código) y partida</label>
             <div className="flex items-center gap-1.5">
               <input

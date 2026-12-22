@@ -1,5 +1,7 @@
 /** Tipos y utilidades del módulo de documentos que sirven en servidor y navegador (sin dependencias de Node). */
 
+import { nombrePartido } from "@/lib/partidos";
+
 /* ───────── Identidad institucional (va en PDFs, mails, mensajes y páginas) ───────── */
 
 export const INSTITUCION = {
@@ -23,6 +25,10 @@ export type EstadoDoc = "emitido" | "enviado" | "aceptado" | "rechazado" | "venc
 
 export type DatosReserva = {
   inmueble: string;
+  /** Opcionales: barrio escrito a mano, municipio (código de ARBA) y número de partida inmobiliaria. */
+  barrio?: string | null;
+  partidoCodigo?: string | null;
+  partida?: string | null;
   valorVenta: number | null;
   monedaVenta: "USD" | "ARS";
   importeReserva: number;
@@ -210,6 +216,16 @@ export function textoConsentimiento(
   } sus condiciones. Entiendo que esta constancia electrónica no constituye firma digital.`;
 }
 
+
+/** Renglones opcionales de ubicación de la reserva (solo los que se cargaron). */
+export function filasUbicacionReserva(r: DatosReserva): { etiqueta: string; valor: string }[] {
+  const municipio = nombrePartido(r.partidoCodigo);
+  return [
+    ...(r.barrio ? [{ etiqueta: "Barrio", valor: r.barrio }] : []),
+    ...(municipio ? [{ etiqueta: "Municipio", valor: `${municipio} (${r.partidoCodigo})` }] : []),
+    ...(r.partida ? [{ etiqueta: "Partida inmobiliaria", valor: municipio ? `${r.partidoCodigo}-${r.partida}` : r.partida }] : []),
+  ];
+}
 
 /** Texto de honorarios: "3% sobre el monto total de la operación (USD 360)". */
 export function textoHonorariosReserva(r: DatosReserva): string | null {

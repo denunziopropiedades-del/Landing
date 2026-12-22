@@ -13,7 +13,7 @@ import {
   registrarAcceso,
   resolverToken,
   textoHonorariosAutorizacion,
-  textoHonorariosReserva,
+  filasUbicacionReserva, textoHonorariosReserva,
   type DatosAutorizacionVenta,
   type DatosLibreDeuda,
   type DatosReserva,
@@ -65,6 +65,7 @@ export default async function DocumentoClientePage({ params }: { params: Promise
     const r = doc.datos as DatosReserva;
     filas = [
       { etiqueta: "Inmueble", valor: r.inmueble },
+      ...filasUbicacionReserva(r),
       ...(r.valorVenta ? [{ etiqueta: "Valor de venta", valor: monto(r.valorVenta, r.monedaVenta) }] : []),
       { etiqueta: "Reserva", valor: monto(r.importeReserva, r.monedaReserva) },
       ...(r.valorVenta && r.monedaVenta === r.monedaReserva ? [{ etiqueta: "Saldo de precio", valor: monto(r.valorVenta - r.importeReserva, r.monedaVenta) }] : []),
