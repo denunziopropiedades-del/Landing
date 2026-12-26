@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { sendEmail, sendNotificationEmail } from "@/lib/email";
-import { BUCKET, NOMBRE_CORTO, admiteDecision, estadoEfectivo, otpCoincide, registrarEvento, resolverToken, sitio, textoConsentimiento } from "@/lib/docs-clientes/core";
+import { EMAIL_DUENO, sendEmail, sendNotificationEmail, type AdjuntoEmail } from "@/lib/email";
+import { BUCKET, NOMBRE_CORTO, admiteDecision, estadoEfectivo, otpCoincide, registrarEvento, resolverToken, sha256, sitio, textoConsentimiento } from "@/lib/docs-clientes/core";
 import { mailAvisoInterno, mailConstancia } from "@/lib/docs-clientes/emails";
 import { asegurarLeadDeReserva, volcarSenaEnLead } from "@/lib/docs-clientes/sena-lead";
 import { generarPdfDocumento } from "@/lib/docs-clientes/pdf";
@@ -140,6 +140,68 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   } catch (err) {
     console.error("No se pudo enviar la constancia", err);
   }
+  // Copia para el archivo de la inmobiliaria: aviso + evidencia completa de la firma electrónica
+  // (PDF original y firmado, firma manuscrita, IP completa, dispositivo, huellas SHA-256 e historial).
+  const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 300);
+  const textoCons = textoConsentimiento(doc.numero, doc.version, doc.pdfSha256, decision, doc.tipo);
+  const fechaAr = new Date(ahora).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
+  const esc = (v: unknown) => String(v ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const adjuntos: AdjuntoEmail[] = [];
+  let shaOriginal: string | null = null;
+  let shaFirmado: string | null = null;
+  const shaFirma = decision === "aceptado" && firmaPng ? sha256(firmaPng) : null;
+  try {
+    if (doc.pdfPath) {
+      const { data: orig } = await admin.storage.from(BUCKET).download(doc.pdfPath);
+      if (orig) {
+        const b = Buffer.from(await orig.arrayBuffer());
+        shaOriginal = sha256(b);
+        adjuntos.push({ filename: `${doc.numero}-original.pdf`, content: b.toString("base64") });
+      }
+    }
+    if (pdfFirmado) {
+      shaFirmado = sha256(pdfFirmado);
+      adjuntos.push({ filename: `${doc.numero}-firmado.pdf`, content: pdfFirmado.toString("base64") });
+    }
+    if (shaFirma && firmaPng) adjuntos.push({ filename: `${doc.numero}-firma-manuscrita.png`, content: firmaPng.toString("base64") });
+    const { data: eventos } = await admin
+      .from("doc_eventos")
+      .select("tipo, detalle, actor, creado_en")
+      .eq("documento_id", doc.id)
+      .order("creado_en", { ascending: true });
+    const evidencia = {
+      documento: { numero: doc.numero, tipo: doc.tipo, version: doc.version, codigoVerificacion: doc.codigoVerificacion, emitidoEn: doc.emitidoEn, emitidoPor: doc.emitidoPorEmail },
+      cliente: { nombre: doc.clienteNombre, dni: doc.clienteDni, email: doc.clienteEmail, telefono: doc.clienteTelefono },
+      decision,
+      fechaHoraUtc: ahora,
+      fechaHoraArgentina: fechaAr,
+      identidad: { metodo: "Código de un solo uso (OTP) enviado por mail", emailVerificado: otp.enviado_a, otpId: otp.id, otpEmitido: otp.creado_en, intentosFallidos: Number(otp.intentos) },
+      conexion: { ip, userAgent, linkId: acceso.linkId },
+      consentimiento: textoCons,
+      motivo,
+      huellasSha256: { pdfEmitidoRegistrado: doc.pdfSha256, pdfOriginalAdjunto: shaOriginal, pdfFirmadoAdjunto: shaFirmado, firmaManuscritaPng: shaFirma },
+      verificacion: `${sitio()}/verificar`,
+      historial: eventos ?? [],
+    };
+    adjuntos.push({ filename: `${doc.numero}-evidencia-firma.json`, content: Buffer.from(JSON.stringify(evidencia, null, 2)).toString("base64") });
+  } catch (err) {
+    console.error("No se pudo armar la evidencia completa", err);
+  }
+  const filaEv = (k: string, v: unknown) => `<tr><td style="padding:4px 10px 4px 0;color:#666;vertical-align:top">${k}</td><td style="padding:4px 0;font-family:monospace;font-size:12px;word-break:break-all">${esc(v)}</td></tr>`;
+  const tablaEvidencia = `<h3 style="margin:16px 0 6px">Evidencia de la firma electrónica</h3>
+    <table style="border-collapse:collapse;font-size:13px">
+      ${filaEv("Fecha y hora", `${fechaAr} hs (Argentina) · ${ahora} UTC`)}
+      ${filaEv("Decisión", decision === "aceptado" ? "ACEPTÓ / FIRMÓ" : "RECHAZÓ")}
+      ${filaEv("Email verificado (código)", otp.enviado_a)}
+      ${filaEv("Dirección IP", ip)}
+      ${filaEv("Dispositivo / navegador", userAgent)}
+      ${filaEv("Huella PDF emitido (SHA-256)", doc.pdfSha256)}
+      ${filaEv("Huella PDF firmado (SHA-256)", shaFirmado)}
+      ${filaEv("Huella firma manuscrita (SHA-256)", shaFirma)}
+      ${filaEv("Código de verificación", doc.codigoVerificacion)}
+      ${filaEv("Consentimiento", textoCons)}
+    </table>
+    <p style="color:#666;font-size:12px">Adjuntos: PDF original, PDF firmado, firma manuscrita (PNG) y archivo de evidencia con el historial completo. Guardá este mail como archivo.</p>`;
   try {
     const m = mailAvisoInterno(
       decision === "aceptado" ? `✅ El cliente ACEPTÓ la ${NOMBRE_CORTO[doc.tipo]}` : `❌ El cliente RECHAZÓ la ${NOMBRE_CORTO[doc.tipo]}`,
@@ -147,11 +209,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       [
         motivo ? `<p><b>Motivo:</b> ${motivo.replace(/</g, "&lt;")}</p>` : "",
         enCrm ? `<p>📋 El cliente ${doc.leadId ? "pasó" : "se cargó"} en el CRM en la etapa <b>Reservado</b>: <a href="${sitio()}/admin/crm">abrir CRM</a>.</p>` : "",
+        tablaEvidencia,
       ].join("")
     );
-    await sendNotificationEmail(m.asunto, m.html);
+    const r = await sendEmail(EMAIL_DUENO, m.asunto, m.html, adjuntos.length ? adjuntos : undefined);
+    if ("skipped" in r && r.skipped) await sendNotificationEmail(m.asunto, m.html);
+    await registrarEvento(admin, doc.id, "evidencia_archivada", { a: EMAIL_DUENO, adjuntos: adjuntos.map((a) => a.filename) }, "sistema");
   } catch (err) {
-    console.error("No se pudo avisar la decisión", err);
+    console.error("No se pudo enviar la copia con evidencia", err);
+    // Si falló con adjuntos, al menos llega el aviso con la tabla de evidencia (los PDF quedan en el panel).
+    try {
+      const m = mailAvisoInterno(decision === "aceptado" ? `✅ El cliente ACEPTÓ la ${NOMBRE_CORTO[doc.tipo]}` : `❌ El cliente RECHAZÓ la ${NOMBRE_CORTO[doc.tipo]}`, doc, tablaEvidencia);
+      await sendNotificationEmail(m.asunto, m.html);
+    } catch {}
   }
   return NextResponse.json({ ok: true, decision, fecha: ahora });
 }
