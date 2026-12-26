@@ -16,6 +16,8 @@ export type MovimientoCaja = {
   notas: string | null;
   proyectoId: string | null;
   proyectoNombre?: string;
+  /** Si viene de un cobro del sistema (seña, honorarios): se actualiza solo. */
+  automatico: boolean;
   creadoEn: string;
 };
 
@@ -60,6 +62,7 @@ export function mapMovimientoCaja(fila: Record<string, unknown>): MovimientoCaja
     notas: (fila.notas as string | null) ?? null,
     proyectoId: (fila.proyecto_id as string | null) ?? null,
     proyectoNombre: (fila.proyectos as { nombre: string } | null)?.nombre,
+    automatico: Boolean(fila.origen_ref),
     creadoEn: String(fila.creado_en ?? ""),
   };
 }

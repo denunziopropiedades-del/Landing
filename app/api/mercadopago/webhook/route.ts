@@ -127,6 +127,12 @@ export async function POST(request: Request) {
       })
       .eq("id", leadId);
 
+    // Gastos y flujo de caja: la seña entra como ingreso.
+    {
+      const { sincronizarSenaLead } = await import("@/lib/caja-auto");
+      await sincronizarSenaLead(supabase, leadId, { monto: Number(importe) || 0, moneda: "ARS", medio: "mercadopago" });
+    }
+
     // Facturación ARCA de la seña pagada por Mercado Pago (borrador o emitida según configuración).
     {
       const { registrarCobroFacturable } = await import("@/lib/arca/facturas");
