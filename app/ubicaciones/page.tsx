@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import PaginaPortal from "@/components/propiedades/PaginaPortal";
 import MapaUbicaciones from "@/components/mapa/MapaUbicaciones";
 import { getSiteTextos } from "@/lib/content";
+import { getListaValores } from "@/lib/lista-valores";
 
 export const revalidate = 300;
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function UbicacionesPage() {
-  const textos = await getSiteTextos();
+  const [textos, { barrios }] = await Promise.all([getSiteTextos(), getListaValores()]);
   return (
     <PaginaPortal textos={textos}>
       <h1 className="font-display text-3xl font-bold text-brand-black sm:text-4xl">Dónde queda cada barrio</h1>
@@ -22,7 +23,7 @@ export default async function UbicacionesPage() {
           Ver la lista de valores
         </a>
       </p>
-      <MapaUbicaciones />
+      <MapaUbicaciones barrios={barrios} />
     </PaginaPortal>
   );
 }

@@ -46,7 +46,7 @@ async function resolverLink(url: string): Promise<Coordenadas | null> {
   return coordsDesdeTexto(actual);
 }
 
-async function coordsDe(...fuentes: (string | null | undefined)[]): Promise<Coordenadas | null> {
+export async function coordsDe(...fuentes: (string | null | undefined)[]): Promise<Coordenadas | null> {
   for (const f of fuentes) {
     if (!f) continue;
     const directa = coordsDesdeTexto(f);

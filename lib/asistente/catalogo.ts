@@ -1,3 +1,5 @@
+import { getListaValores } from "@/lib/lista-valores";
+import { textoListaParaIA } from "@/lib/lista-valores-tipos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -81,5 +83,10 @@ export async function armarCatalogo(supabase: SupabaseClient): Promise<{ texto: 
     items.push({ tipo: "propiedad", id: pr.id as string, titulo: pr.titulo as string, linea });
   }
 
-  return { texto: lineas.join("\n") || "(No hay productos publicados en este momento.)", items };
+  // La lista de valores del panel manda sobre el resto. Si falla la lectura, el asistente sigue con el catálogo.
+  const lista = await getListaValores(supabase)
+    .then((l) => textoListaParaIA(l.barrios, l.config))
+    .catch(() => "");
+  const texto = lineas.join("\n") || "(No hay productos publicados en este momento.)";
+  return { texto: lista ? `${texto}\n\n${lista}` : texto, items };
 }
