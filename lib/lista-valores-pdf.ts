@@ -14,7 +14,8 @@ const DERECHA = 561.3;
 const SEPARACION = 11;
 const ANCHO = (DERECHA - X - SEPARACION) / 2;
 const TOPE = 107;
-const PISO = 723;
+const PISO = 702;
+const LEYENDA = "Los valores no incluyen honorarios profesionales ni gastos de escribanía";
 const MARGEN = 13;
 const INTERIOR = ANCHO - MARGEN * 2;
 
@@ -170,6 +171,10 @@ function marco(d: Doc, logo: string, barrios: BarrioLista[], config: ConfigLista
   poner(d, zonas, 112, 88, ajustar(d, zonas, { f: "italica", s: 14, c: c.suave }, DERECHA - 112));
   alaDerecha(d, config.periodo.toUpperCase(), DERECHA - 2, 43, { f: "fuerte", s: 9, c: c.suave, tr: 1.4 });
   d.lineWidth(0.7).moveTo(X, 99).lineTo(DERECHA, 99).stroke(c.filete);
+
+  const leyenda: Estilo = ajustar(d, LEYENDA.toUpperCase(), { f: "fuerte", s: 9.6, c: c.acento, tr: 0.7 }, DERECHA - X - 20);
+  d.lineWidth(0.7).rect(X, 705.5, DERECHA - X, 17).stroke(c.filete);
+  poner(d, LEYENDA.toUpperCase(), (X + DERECHA - ancho(d, LEYENDA.toUpperCase(), leyenda)) / 2, 717.4, leyenda);
 
   const nota: Estilo = { s: 8, c: c.suave };
   const [deLaLista, ...dePesos] = notas.map((n) => partir(d, n, nota, DERECHA - X));
