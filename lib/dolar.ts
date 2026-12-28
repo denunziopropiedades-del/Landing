@@ -29,12 +29,18 @@ async function desdeDolarHoy(clave?: string): Promise<DolarBlue | null> {
   const venta = num(html.match(/Venta<\/div>\s*<div class="value">\$?\s*([\d.,]+)/i)?.[1]);
   const compra = num(html.match(/Compra<\/div>\s*<div class="value">\$?\s*([\d.,]+)/i)?.[1]);
   if (!Number.isFinite(venta) || venta <= 0) return null;
-  return { venta, compra: Number.isFinite(compra) ? compra : null, fecha: leido.toISOString(), fuente: "DolarHoy" };
+  // "Actualizado por última vez: 28/12/26 08:23 PM" (hora argentina).
+  const a = html.match(/ltima vez:\s*(\d{2})\/(\d{2})\/(\d{2})\s+(\d{1,2}):(\d{2})\s*([AP])M/i);
+  const hora = a ? (Number(a[4]) % 12) + (a[6].toUpperCase() === "P" ? 12 : 0) : 0;
+  const publicado = a ? new Date(`20${a[3]}-${a[2]}-${a[1]}T${String(hora).padStart(2, "0")}:${a[5]}:00-03:00`) : leido;
+  const fecha = Number.isNaN(publicado.getTime()) ? leido : publicado;
+  return { venta, compra: Number.isFinite(compra) ? compra : null, fecha: fecha.toISOString(), fuente: "DolarHoy" };
 }
 
 export async function getDolarBlue({ cadaHora = false } = {}): Promise<DolarBlue | null> {
   const clave = cadaHora ? new Date().toISOString().slice(0, 13) : undefined;
-  for (const f of [desdeDolarApi, desdeDolarHoy]) {
+  // Con la hora en curso se lee primero DolarHoy, que informa la fecha y hora exactas de su última actualización.
+  for (const f of cadaHora ? [desdeDolarHoy, desdeDolarApi] : [desdeDolarApi, desdeDolarHoy]) {
     try {
       const d = await f(clave);
       if (d) return d;

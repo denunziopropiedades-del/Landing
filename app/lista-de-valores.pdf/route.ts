@@ -11,7 +11,7 @@ export async function GET() {
   try {
     const [{ barrios, config }, dolar] = await Promise.all([getListaValores(), getDolarBlue({ cadaHora: true })]);
     if (!barrios.length || !config) throw new Error("La lista está vacía.");
-    const pdf = await generarPdfLista(barrios, config, dolar);
+    const pdf = await generarPdfLista(barrios, config, dolar, "oscuro");
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",
