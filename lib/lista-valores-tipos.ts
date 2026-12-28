@@ -62,3 +62,28 @@ export function textoListaParaIA(barrios: BarrioLista[], config: ConfigLista | n
     .filter(Boolean)
     .join("\n");
 }
+
+const USD = /(?:USD|U\$S|US\$)\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:USD|U\$S|US\$|d[oó]lares)/gi;
+const aNumero = (t: string) => Number(t.replace(/[.,]$/, "").replace(/\./g, "").replace(",", "."));
+const miles = (n: number) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(n);
+
+/** "6400 USD" o "7400 dólares" se muestran igual que el resto: "USD 6.400". */
+export const valorPrecio = (valor: string) =>
+  valor.replace(USD, (todo, a?: string, b?: string) => {
+    const n = aNumero(a ?? b ?? "");
+    return n > 0 ? `USD\u00a0${miles(n)}` : todo;
+  });
+
+/**
+ * Equivalente en pesos del contado o del anticipo, al dólar blue venta. Las cuotas quedan en dólares.
+ * Devuelve null si ese importe ya está en pesos.
+ */
+export function pesosDe(valor: string, blue: number): { tipo: "contado" | "anticipo"; texto: string } | null {
+  const primero = valor.split("+")[0];
+  const m = [...primero.matchAll(USD)][0];
+  if (!m || /cuota/i.test(primero)) return null;
+  const n = aNumero(m[1] ?? m[2]);
+  if (!(n > 0)) return null;
+  const total = Math.round((n * blue) / 1000) * 1000;
+  return { tipo: /cuota/i.test(valor) ? "anticipo" : "contado", texto: `${/desde/i.test(primero) ? "desde " : ""}$ ${miles(total)}` };
+}
