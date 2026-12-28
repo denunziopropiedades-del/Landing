@@ -33,6 +33,7 @@ const secciones: { titulo: string; items: ItemNav[] }[] = [
       { href: "/admin/propiedades", label: "Propiedades y campos", icon: "House" },
       { href: "/admin/proyectos", label: "Desarrollos", icon: "Building2", roles: STAFF },
       { href: "/admin/lotes", label: "Lotes y precios", icon: "BarChart3", roles: STAFF },
+      { href: "/admin/lista-valores", label: "Lista de valores", icon: "FileText", roles: STAFF },
       { href: "/admin/tasador", label: "Tasador y autorizaciones", icon: "Calculator", roles: STAFF },
       { href: "/admin/fondo-comercio", label: "Fondo de comercio", icon: "Store", roles: STAFF },
     ],
