@@ -23,6 +23,7 @@ import {
 } from "@/lib/admin/actions";
 import { buildWhatsappClienteUrl } from "@/lib/whatsapp";
 import { formatMoneda } from "@/lib/utils";
+import { honorariosAlFirmar, monto } from "@/lib/docs-clientes/compartido";
 import { nombrePartido, normalizarCodigoPartido, separarPartida } from "@/lib/partidos";
 import type { EstadoLead, Lead, Lote, Perfil, PlanFinanciacionFijo, Proyecto, Rol } from "@/types/site";
 import PlanFinanciacionCampos, { planAEditable, type PlanEditable } from "@/components/admin/PlanFinanciacionCampos";
@@ -933,6 +934,15 @@ function LeadCard({
                   className="w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
                 />
               </div>
+              {lead.honorariosReserva && (
+                <p className="col-span-2 text-[11px] text-brand-black/60">
+                  Honorarios según reserva {lead.honorariosReserva.numero}:{" "}
+                  <strong className="text-brand-black">
+                    {monto(lead.honorariosReserva.monto, lead.honorariosReserva.moneda)}
+                  </strong>{" "}
+                  ({String(lead.honorariosReserva.pct).replace(".", ",")}%)
+                </p>
+              )}
             </div>
           )}
 
@@ -1025,11 +1035,24 @@ export default function KanbanBoard({
   );
 
   const mover = async (id: string, estado: EstadoLead) => {
-    const anterior = leads.find((l) => l.id === id)?.estado;
-    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, estado } : l)));
+    const previo = leads.find((l) => l.id === id);
+    const anterior = previo?.estado;
+    // Mismo criterio que el servidor: al firmar se cargan los honorarios de la seña/reserva.
+    const h =
+      previo && anterior !== estado
+        ? honorariosAlFirmar(estado, previo.honorariosUsd, previo.honorariosArs, previo.honorariosReserva)
+        : null;
+    const cambios: Partial<Lead> = h ? { estado, honorariosUsd: h.usd, honorariosArs: h.ars } : { estado };
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, ...cambios } : l)));
     const res = await actualizarEstadoLeadAction(id, estado);
     if (!res.ok && anterior) {
-      setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, estado: anterior } : l)));
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === id
+            ? { ...l, estado: anterior, ...(h ? { honorariosUsd: previo?.honorariosUsd, honorariosArs: previo?.honorariosArs } : {}) }
+            : l
+        )
+      );
       alert(res.error);
     }
   };

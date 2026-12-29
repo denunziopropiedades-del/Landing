@@ -242,6 +242,8 @@ export type Lead = {
   comisionUsd?: number | null;
   honorariosUsd?: number | null;
   honorariosArs?: number | null;
+  /** Honorarios que figuran en la última seña/reserva vigente del cliente (% sobre el total de la operación). */
+  honorariosReserva?: HonorariosReserva | null;
   gastosArs?: number | null;
   pagoConfirmadoEn?: string | null;
   pagoMercadopagoId?: string | null;
@@ -288,6 +290,8 @@ export type BusquedaLead = {
   anticipo: "si" | "no" | null;
   notas: string | null;
 };
+
+export type HonorariosReserva = { numero: string; monto: number; moneda: "USD" | "ARS"; pct: number };
 
 /** Una cuota del cuotario de un cliente financiado. */
 export type MedioPago = "transferencia" | "efectivo" | "mercadopago";

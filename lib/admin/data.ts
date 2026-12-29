@@ -1,6 +1,7 @@
 import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizarTelefono } from "@/lib/leads";
 import { linkMisCuotas } from "@/lib/mis-cuotas";
+import { ESTADOS_RESERVA_VIGENTE, honorariosDeReserva, type DatosReserva } from "@/lib/docs-clientes/compartido";
 import type {
   ActividadLog,
   Banner,
@@ -11,6 +12,7 @@ import type {
   Cuota,
   FaqItem,
   Gasto,
+  HonorariosReserva,
   ItemGaleria,
   Lead,
   Lote,
@@ -360,12 +362,29 @@ export async function getLeads(): Promise<Lead[]> {
   const visitasPorTel = new Map<string, number>();
   const bloqueadosMail = new Set<string>();
   const bloqueadosTel = new Set<string>();
+  const honorariosReservaPor = new Map<string, HonorariosReserva>();
   const adminDb = await getSupabaseAdminClient();
   if (adminDb) {
-    const [{ data: vs }, { data: bl }] = await Promise.all([
+    const [{ data: vs }, { data: bl }, { data: rs }] = await Promise.all([
       adminDb.from("visitas").select("id, lead_id, email, telefono, fecha, horario, estado").limit(20000),
       adminDb.from("agenda_bloqueos").select("email, telefono_norm"),
+      adminDb
+        .from("doc_emitidos")
+        .select("lead_id, numero, datos")
+        .eq("tipo", "reserva")
+        .in("estado", ESTADOS_RESERVA_VIGENTE)
+        .not("lead_id", "is", null)
+        .order("emitido_en", { ascending: false }),
     ]);
+    // Vale la última reserva vigente de cada cliente.
+    const conReserva = new Set<string>();
+    for (const r of rs ?? []) {
+      const id = r.lead_id as string;
+      if (conReserva.has(id)) continue;
+      conReserva.add(id);
+      const h = honorariosDeReserva(r.numero as string, r.datos as DatosReserva);
+      if (h) honorariosReservaPor.set(id, h);
+    }
     for (const v of vs ?? []) {
       const m = String(v.email ?? "").trim().toLowerCase();
       const t = normalizarTelefono(v.telefono as string);
@@ -470,6 +489,7 @@ export async function getLeads(): Promise<Lead[]> {
     comisionUsd: numOrNull(l.comision_usd),
     honorariosUsd: numOrNull(l.honorarios_usd),
     honorariosArs: numOrNull(l.honorarios_ars),
+    honorariosReserva: honorariosReservaPor.get(l.id as string) ?? null,
     gastosArs: numOrNull(l.gastos_ars),
     pagoConfirmadoEn: l.pago_confirmado_en ?? null,
     pagoMercadopagoId: l.pago_mercadopago_id ?? null,

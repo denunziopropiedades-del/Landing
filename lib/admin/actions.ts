@@ -23,6 +23,12 @@ import {
 } from "@/lib/email";
 import { NUMEROS_WHATSAPP_CONSULTAS } from "@/lib/whatsapp";
 import { linkMisCuotas } from "@/lib/mis-cuotas";
+import {
+  ESTADOS_RESERVA_VIGENTE,
+  honorariosAlFirmar,
+  honorariosDeReserva,
+  type DatosReserva,
+} from "@/lib/docs-clientes/compartido";
 import { sumarMeses } from "@/lib/fecha";
 import { posicionEnBloque, type BloqueManzana } from "@/lib/masterplan";
 import { detalleHonorarioCuota, registrarCobroFacturable } from "@/lib/arca/facturas";
@@ -1466,14 +1472,39 @@ export async function actualizarEstadoLeadAction(id: string, estado: EstadoLead)
 
     const { data: lead, error: errLead } = await admin
       .from("leads")
-      .select("lote_id, lead_lotes(lote_id), estado, external_id, email, telefono, nombre, apellido")
+      .select("lote_id, lead_lotes(lote_id), estado, external_id, email, telefono, nombre, apellido, honorarios_usd, honorarios_ars")
       .eq("id", id)
       .maybeSingle();
     if (errLead) throw new Error(errLead.message);
 
+    // Al firmar, los honorarios de la seña/reserva pasan a la ficha (si no hay otros cargados).
+    let honorarios: ReturnType<typeof honorariosAlFirmar> = null;
+    if (lead && lead.estado !== estado && (estado === "firmado_escribania" || estado === "vendido")) {
+      const { data: reserva } = await admin
+        .from("doc_emitidos")
+        .select("numero, datos")
+        .eq("tipo", "reserva")
+        .eq("lead_id", id)
+        .in("estado", ESTADOS_RESERVA_VIGENTE)
+        .order("emitido_en", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (reserva)
+        honorarios = honorariosAlFirmar(
+          estado,
+          lead.honorarios_usd as number | null,
+          lead.honorarios_ars as number | null,
+          honorariosDeReserva(reserva.numero as string, reserva.datos as DatosReserva)
+        );
+    }
+
     const { error } = await admin
       .from("leads")
-      .update({ estado, actualizado_en: new Date().toISOString() })
+      .update({
+        estado,
+        actualizado_en: new Date().toISOString(),
+        ...(honorarios ? { honorarios_usd: honorarios.usd, honorarios_ars: honorarios.ars } : {}),
+      })
       .eq("id", id);
     if (error) {
       if (error.code === "23505") {
@@ -1514,7 +1545,11 @@ export async function actualizarEstadoLeadAction(id: string, estado: EstadoLead)
     }
 
     const ctxLead = await contextoLead(admin, id);
-    await registrarActividad(actor, "cambiar-estado", "lead", id, { ...ctxLead, estado });
+    await registrarActividad(actor, "cambiar-estado", "lead", id, {
+      ...ctxLead,
+      estado,
+      ...(honorarios ? { honorariosUsd: honorarios.usd, honorariosArs: honorarios.ars } : {}),
+    });
     revalidatePath("/admin/crm");
     revalidatePath("/admin/consultas");
     revalidatePath("/admin/lotes");

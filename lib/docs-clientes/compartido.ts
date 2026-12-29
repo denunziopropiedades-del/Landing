@@ -1,6 +1,7 @@
 /** Tipos y utilidades del módulo de documentos que sirven en servidor y navegador (sin dependencias de Node). */
 
 import { nombrePartido } from "@/lib/partidos";
+import type { EstadoLead, HonorariosReserva } from "@/types/site";
 
 /* ───────── Identidad institucional (va en PDFs, mails, mensajes y páginas) ───────── */
 
@@ -225,6 +226,32 @@ export function filasUbicacionReserva(r: DatosReserva): { etiqueta: string; valo
     ...(municipio ? [{ etiqueta: "Municipio", valor: `${municipio} (${r.partidoCodigo})` }] : []),
     ...(r.partida ? [{ etiqueta: "Partida inmobiliaria", valor: municipio ? `${r.partidoCodigo}-${r.partida}` : r.partida }] : []),
   ];
+}
+
+/** Estados del documento en los que la seña/reserva sigue vigente. */
+export const ESTADOS_RESERVA_VIGENTE: EstadoDoc[] = ["emitido", "enviado", "aceptado"];
+
+/** Importe de honorarios que figura en una reserva, o null si no tiene valor de venta o porcentaje. */
+export function honorariosDeReserva(numero: string, r: DatosReserva | null | undefined): HonorariosReserva | null {
+  const pct = Number(r?.honorariosPct ?? 0);
+  const total = Number(r?.valorVenta ?? 0);
+  if (!r || !(pct > 0) || !(total > 0)) return null;
+  return { numero, monto: Math.round(total * pct) / 100, moneda: r.monedaVenta === "ARS" ? "ARS" : "USD", pct };
+}
+
+/**
+ * Honorarios a cargar en la ficha al firmar (firmado escribanía o vendido): los de la reserva,
+ * solo si la ficha no tiene ninguno cargado. Nunca pisa lo que se escribió a mano.
+ */
+export function honorariosAlFirmar(
+  estado: EstadoLead,
+  usd: number | null | undefined,
+  ars: number | null | undefined,
+  reserva: HonorariosReserva | null | undefined
+): { usd: number | null; ars: number | null } | null {
+  if (estado !== "firmado_escribania" && estado !== "vendido") return null;
+  if ((usd !== null && usd !== undefined) || (ars !== null && ars !== undefined) || !reserva) return null;
+  return reserva.moneda === "USD" ? { usd: reserva.monto, ars: null } : { usd: null, ars: reserva.monto };
 }
 
 /** Texto de honorarios: "3% sobre el monto total de la operación (USD 360)". */
