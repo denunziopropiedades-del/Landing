@@ -10,6 +10,22 @@ export const metadata: Metadata = {
   title: "Ubicación de los lotes en Zona Sur",
   description: "Dónde queda cada barrio de De Nunzio Negocios Inmobiliarios: Guernica, San Vicente, Almirante Brown y Florencio Varela.",
   alternates: { canonical: "/ubicaciones" },
+  // Vista previa al compartir el link (WhatsApp, Facebook, etc.)
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    url: "/ubicaciones",
+    siteName: "De Nunzio Negocios Inmobiliarios",
+    title: "Conocé las ubicaciones de nuestros proyectos",
+    description: "Guernica, San Vicente, Almirante Brown y Florencio Varela. Tocá cada barrio en el mapa y mirá cómo llegar.",
+    images: [{ url: "/opengraph-image.jpg", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Conocé las ubicaciones de nuestros proyectos",
+    description: "Guernica, San Vicente, Almirante Brown y Florencio Varela. Tocá cada barrio en el mapa y mirá cómo llegar.",
+    images: ["/opengraph-image.jpg"],
+  },
 };
 
 export default async function UbicacionesPage() {
