@@ -79,15 +79,15 @@ export const metadata: Metadata = {
     locale: "es_AR",
     url: SITE_URL,
     siteName: "De Nunzio Negocios Inmobiliarios",
-    title: "Inmobiliaria en La Plata y zona sur | De Nunzio Negocios Inmobiliarios",
+    title: "INMOBILIARIA - DE NUNZIO NEGOCIOS INMOBILIARIOS ZONA SUR GBA",
     description:
-      "Inmobiliaria De Nunzio Negocios Inmobiliarios: casas, departamentos y campos en venta y alquiler, y lotes con escritura en el Departamento Judicial La Plata.",
+      "Inmobiliaria De Nunzio Negocios Inmobiliarios: casas, departamentos y campos en venta y alquiler, y lotes con escritura en Zona Sur GBA.",
   },
   twitter: {
     card: "summary_large_image",
     title: "De Nunzio Negocios Inmobiliarios | Inmobiliaria",
     description:
-      "Inmobiliaria De Nunzio Negocios Inmobiliarios: casas, departamentos y campos en venta y alquiler, y lotes con escritura en el Departamento Judicial La Plata.",
+      "Inmobiliaria De Nunzio Negocios Inmobiliarios: casas, departamentos y campos en venta y alquiler, y lotes con escritura en Zona Sur GBA.",
   },
   robots: {
     index: true,
