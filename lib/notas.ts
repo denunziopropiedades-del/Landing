@@ -16,6 +16,36 @@ export type Nota = {
 
 export const NOTAS: Nota[] = [
   {
+    slug: "lotes-en-venta-zona-sur-precios-y-ubicaciones",
+    titulo: "Lotes en venta en Zona Sur: precios, cuotas y ubicación de 9 barrios",
+    descripcion:
+      "Precios y financiación de lotes en Ministro Rivadavia, Guernica, San Vicente y Florencio Varela. Contado y cuotas, medidas, escritura y mapa.",
+    fecha: "2026-12-29",
+    resumen:
+      "¿Buscás un terreno en Zona Sur y no sabés por dónde empezar? Acá tenés nueve barrios con lotes en venta, sus medidas, el precio de contado, los planes en cuotas y la situación de la documentación, con valores de diciembre de 2026.",
+    secciones: [
+      { titulo: "Ministro Rivadavia (Almirante Brown): lotes en pesos en barrio cerrado", parrafos: ["En Ministro Rivadavia, partido de Almirante Brown, hay lotes desde 600 m² en barrio cerrado y con escritura inmediata. Es la opción de la lista con valores en pesos."], lista: ["Contado: $ 15.000.000.", "Financiado: anticipo de $ 5.000.000 y 40 cuotas de $ 500.000."] },
+      { titulo: "Ayres de Guernica, Etapa 1 (Guernica, Presidente Perón)", parrafos: ["Lotes desde 10 x 30 m, con boleto de compraventa."], lista: ["Contado: USD 3.700.", "Financiado: USD 2.700 y 12 cuotas de USD 300.", "Lote de 20 x 30 m: USD 7.400."] },
+      { titulo: "Ayres de Guernica, Etapa 2 (Guernica, Presidente Perón)", parrafos: ["Lotes desde 10 x 30 m, con boleto y escritura. Se pueden sumar lotes contiguos para tener más superficie."], lista: ["Contado: USD 3.200.", "Lote de 20 x 30 m: USD 6.400.", "Lote de 30 x 30 m: USD 9.600."] },
+      { titulo: "Las Margaritas (Guernica, Presidente Perón)", parrafos: ["Lotes de 15 x 40 m, con boleto de compraventa a escriturar."], lista: ["Contado: USD 13.000.", "Financiado: USD 7.000 y 24 cuotas de USD 300."] },
+      { titulo: "Las Perdices (Guernica, Presidente Perón)", parrafos: ["Lotes desde 300 m² con escritura, pensados para comprar en cuotas."], lista: ["Anticipo de $ 1.800.000 y 60 cuotas fijas de USD 480."] },
+      { titulo: "Arroyos de San Vicente (San Vicente)", parrafos: ["Lotes de 20 x 30 m, aptos para escritura."], lista: ["Contado: desde USD 9.900.", "Financiado: USD 4.900 y 24 cuotas de USD 390.", "Financiado: anticipo de $ 1.800.000 y 60 cuotas fijas de USD 390."] },
+      { titulo: "El Viejo Ombú (San Vicente)", parrafos: ["Lotes de 20 x 30 m en una urbanización protegida."], lista: ["Contado: desde USD 9.900.", "Financiado: USD 4.900 y 24 cuotas de USD 390."] },
+      { titulo: "Las Liebres (San Vicente)", parrafos: ["Lotes desde 700 m² con escritura inmediata."], lista: ["Anticipo de USD 3.000 y 40 cuotas de USD 500."] },
+      { titulo: "San Ismael (Florencio Varela)", parrafos: ["Lotes de 12 x 31 m en barrio cerrado, con escritura inmediata."], lista: ["Contado: USD 10.500.", "Financiado: USD 3.000 y 24 cuotas de USD 300."] },
+      { titulo: "Qué gastos se suman al precio", parrafos: ["Los valores no incluyen los honorarios profesionales, que son del 3% sobre el total de la operación, ni los gastos de escribanía. Pedí el detalle antes de reservar, así sabés cuánto vas a pagar en total."] },
+      { titulo: "Cómo elegir entre estas opciones", parrafos: ["Antes de decidir, compará estos puntos y visitá el lugar: una cosa es verlo en fotos y videos, y otra es caminar el lote."], lista: ["La cuota: que la puedas pagar todos los meses, sin comprometer tus gastos fijos.", "La moneda: hay planes en pesos, en dólares y mixtos.", "La documentación: no es lo mismo boleto de compraventa que escritura inmediata.", "La superficie que necesitás para tu casa o tu proyecto.", "Los accesos y los servicios, que conviene revisar en la visita."] },
+    ],
+    faqs: [
+      { pregunta: "¿Cuál es el lote más económico de la lista?", respuesta: "Al contado, Ayres de Guernica Etapa 2, desde USD 3.200, según los valores de diciembre de 2026." },
+      { pregunta: "¿Hay lotes en cuotas en pesos en Zona Sur?", respuesta: "Sí. En Ministro Rivadavia (Almirante Brown) el plan es de $ 5.000.000 de anticipo y 40 cuotas de $ 500.000, según los valores de diciembre de 2026." },
+      { pregunta: "¿Qué barrios tienen escritura inmediata?", respuesta: "Ministro Rivadavia, Las Liebres y San Ismael figuran con escritura inmediata. En los demás, la condición está indicada en cada barrio." },
+      { pregunta: "¿Dónde veo la ubicación exacta?", respuesta: "En matulotes.app/ubicaciones está el mapa con los nueve barrios y el botón para llegar con Google Maps." },
+      { pregunta: "¿Los precios están actualizados?", respuesta: "Son los vigentes a diciembre de 2026 y están sujetos a modificación y disponibilidad. La lista al día está en matulotes.app/lista-de-valores.pdf." },
+    ],
+    cta: { texto: "Ver el mapa de los barrios", href: "/ubicaciones" },
+  },
+  {
     slug: "como-elegir-inmobiliaria-en-zona-sur",
     titulo: "Cómo elegir una inmobiliaria en Zona Sur: 7 cosas que tenés que revisar",
     descripcion:
