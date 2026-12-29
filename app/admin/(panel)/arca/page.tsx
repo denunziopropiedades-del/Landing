@@ -4,8 +4,18 @@ import { getLeads } from "@/lib/admin/data";
 import { getPerfilActual } from "@/lib/admin/auth";
 import { getDatosPanelArca } from "@/lib/admin/arca-actions";
 import { textoWhatsapp } from "@/lib/arca/envio";
+import type { EstadoLead } from "@/types/site";
 
 export const dynamic = "force-dynamic";
+
+/** Solo se ofrecen para facturar los clientes con operación: señados/reservados en adelante (no las consultas). */
+const ESTADOS_CON_OPERACION: EstadoLead[] = [
+  "reservado",
+  "pago_confirmado",
+  "pendiente_firma_escribania",
+  "firmado_escribania",
+  "vendido",
+];
 
 export default async function AdminArcaPage({ searchParams }: { searchParams: Promise<{ lead?: string }> }) {
   const actual = await getPerfilActual();
@@ -20,6 +30,8 @@ export default async function AdminArcaPage({ searchParams }: { searchParams: Pr
   }
   const leads = await getLeads();
   const clientes: ClienteCrm[] = leads
+    // El cliente que llega por link desde Cobranzas (?lead=) se mantiene siempre.
+    .filter((l) => ESTADOS_CON_OPERACION.includes(l.estado) || l.id === lead)
     .map((l) => ({
       id: l.id,
       nombre: [l.apellido, l.nombre].filter(Boolean).join(" ").trim() || l.nombre,
