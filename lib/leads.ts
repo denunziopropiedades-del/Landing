@@ -166,6 +166,9 @@ const COLUMNAS_NUEVAS = [
   "busqueda_pago",
   "busqueda_anticipo",
   "busqueda_notas",
+  "meta_conjunto",
+  "meta_anuncio",
+  "tipo_interes",
 ];
 
 function sinColumnasNuevas(fila: Record<string, unknown>) {
@@ -225,7 +228,7 @@ export async function guardarLeadUnificado(
         if (!abierto.proyecto_id && fila.proyecto_id) cambios.proyecto_id = fila.proyecto_id;
         if (fila.propiedad_id) cambios.propiedad_id = fila.propiedad_id;
         if (!abierto.external_id && fila.external_id) cambios.external_id = fila.external_id;
-        for (const c of ["utm_source", "utm_medium", "utm_campaign", "ip", "ubicacion", "dispositivo", ...COLUMNAS_NUEVAS.filter((x) => x.startsWith("busqueda_"))]) {
+        for (const c of ["utm_source", "utm_medium", "utm_campaign", "ip", "ubicacion", "dispositivo", "meta_conjunto", "meta_anuncio", "tipo_interes", ...COLUMNAS_NUEVAS.filter((x) => x.startsWith("busqueda_"))]) {
           if (completa[c] != null && completa[c] !== "") cambios[c] = completa[c];
         }
         // Una ficha descartada vuelve a abrirse; si pide una visita, avanza a "visita programada".
@@ -233,7 +236,10 @@ export async function guardarLeadUnificado(
         if (abierto.estado === "descartado") cambios.estado = estadoNuevo;
         else if (ORDEN_ESTADOS.indexOf(estadoNuevo) > ORDEN_ESTADOS.indexOf(abierto.estado)) cambios.estado = estadoNuevo;
 
-        const { error } = await supabase.from("leads").update(cambios).eq("id", abierto.id);
+        let { error } = await supabase.from("leads").update(cambios).eq("id", abierto.id);
+        if (error && /column|schema cache/i.test(error.message)) {
+          ({ error } = await supabase.from("leads").update(sinColumnasNuevas(cambios)).eq("id", abierto.id));
+        }
         if (!error) return { id: abierto.id as string, unificado: true };
         console.error("No se pudo unificar la consulta, se crea una ficha nueva", error);
       } else {

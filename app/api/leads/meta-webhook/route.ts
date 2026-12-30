@@ -7,6 +7,7 @@ import { sendNotificationEmail } from "@/lib/email";
 import { nombreInstagram, nombreMessenger, registrarMensaje } from "@/lib/mensajeria";
 import { procesarEntrante } from "@/lib/asistente/motor";
 import { tokenPagina } from "@/lib/meta-token";
+import { datosPersona, observacionesLeadMeta, pedirLeadMeta, tipoInteres } from "@/lib/meta-lead";
 import { abrirCharlaDesdeComentario } from "@/lib/asistente/comentarios";
 import { registrarComentarioFacebook, registrarComentarioInstagram, type ComentarioFb, type ComentarioIg } from "@/lib/comentarios";
 
@@ -15,7 +16,6 @@ export const maxDuration = 120;
 
 const VERIFY_TOKEN = process.env.META_WEBHOOK_VERIFY_TOKEN;
 const APP_SECRET = process.env.META_APP_SECRET;
-const GRAPH_VERSION = "v21.0";
 
 /**
  * Verificación del webhook: Meta hace este GET una sola vez al configurar la
@@ -89,16 +89,6 @@ async function procesarMessenger(
     enviadoDesde: "celular",
   });
   return eco ? null : convId;
-}
-
-type CampoLead = { name: string; values?: string[] };
-
-function extraerCampo(campos: CampoLead[], ...nombres: string[]): string | undefined {
-  for (const nombre of nombres) {
-    const campo = campos.find((c) => c.name?.toLowerCase() === nombre);
-    if (campo?.values?.[0]) return campo.values[0];
-  }
-  return undefined;
 }
 
 /** Notificación en tiempo real de un nuevo lead generado en un formulario de Meta Ads. */
@@ -192,32 +182,28 @@ export async function POST(request: Request) {
       const PAGE_ACCESS_TOKEN = await tokenPagina();
       if (!PAGE_ACCESS_TOKEN) continue;
 
-      const res = await fetch(
-        `https://graph.facebook.com/${GRAPH_VERSION}/${leadgenId}?fields=field_data&access_token=${PAGE_ACCESS_TOKEN}`
-      );
-      if (!res.ok) {
-        console.error("Error consultando lead de Meta", await res.text());
-        continue;
-      }
+      const detalle = await pedirLeadMeta(leadgenId, PAGE_ACCESS_TOKEN);
+      if (!detalle) continue;
 
-      const detalle = (await res.json()) as { field_data?: CampoLead[] };
-      const campos = detalle.field_data ?? [];
-
-      const nombre = extraerCampo(campos, "full_name", "nombre_completo", "name") ?? "Consulta de Meta Ads";
-      const email = extraerCampo(campos, "email", "correo_electrónico") ?? "";
-      const telefono = extraerCampo(campos, "phone_number", "teléfono", "telefono") ?? "";
+      const { nombre, email, telefono } = datosPersona(detalle.field_data ?? []);
+      const interes = tipoInteres(detalle.ad_name, detalle.adset_name);
 
       if (supabase) {
-        await guardarLeadYContacto(supabase, {
+        const { error } = await guardarLeadYContacto(supabase, {
           tipo: "meta",
           origen: "meta_lead_ads",
+          utm_campaign: detalle.campaign_name ?? null,
+          meta_conjunto: detalle.adset_name ?? null,
+          meta_anuncio: detalle.ad_name ?? null,
+          tipo_interes: interes,
           external_id: leadgenId,
           nombre,
           email,
           telefono,
           estado: "nuevo",
-          observaciones: "Lead generado desde un formulario de Meta Ads (Facebook/Instagram).",
+          observaciones: observacionesLeadMeta(detalle, interes),
         });
+        if (error) console.error("No se pudo guardar el lead de Meta en el CRM", leadgenId, error);
         await enviarEtapaCrm({ estado: "nuevo", metaLeadId: leadgenId, email, telefono, nombre });
       }
 

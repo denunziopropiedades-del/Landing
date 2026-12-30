@@ -172,6 +172,13 @@ export default function ConsultasManager({
           Exportar a Excel
         </a>
         <a
+          href="/api/leads/base-datos"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-green-700 px-5 py-2 text-sm font-semibold text-brand-green-700 hover:bg-brand-green-50"
+        >
+          <Download className="h-4 w-4" />
+          Base de datos de leads
+        </a>
+        <a
           href="/api/leads/exportar-meta?tipo=contacto"
           className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-green-700 px-5 py-2 text-sm font-semibold text-brand-green-700 hover:bg-brand-green-50"
         >
