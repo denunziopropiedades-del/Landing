@@ -262,6 +262,7 @@ export default function MensajesInbox({
     } catch {
       /* algunos navegadores bloquean el portapapeles: igual abrimos la bandeja */
     }
+    setError(null);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 4000);
     const url =
@@ -672,7 +673,22 @@ export default function MensajesInbox({
               {!ventanaAbierta && (
                 <p className="mx-4 mb-2 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   <Clock className="h-4 w-4 shrink-0" />
-                  Pasaron más de 24 h desde el último mensaje del cliente. Meta no deja responder desde acá: escribile desde el celular.
+                  {esMeta ? (
+                    <span>
+                      {abierta.ultimoEntranteEn
+                        ? "Pasaron más de 24 h desde el último mensaje del cliente y Meta no permite enviarle desde el panel."
+                        : `${abierta.nombre || "Esta persona"} todavía no te contestó por privado. Meta no permite enviarle otro mensaje desde el panel hasta que responda.`}{" "}
+                      Escribí el texto y tocá <b>“Copiar y abrir”</b> para mandárselo desde {abierta.canal.tipo === "instagram" ? "Instagram" : "la bandeja de Meta"}.
+                    </span>
+                  ) : (
+                    <span>
+                      {abierta.ultimoEntranteEn ? "Pasaron más de 24 h desde el último mensaje del cliente." : "El cliente todavía no te escribió."} Por WhatsApp,
+                      Meta solo permite retomar la charla con una plantilla aprobada.{" "}
+                      <a href="/admin/plantillas" className="font-bold underline">
+                        Enviar plantilla
+                      </a>
+                    </span>
+                  )}
                 </p>
               )}
 
@@ -683,11 +699,13 @@ export default function MensajesInbox({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
-                      enviar();
+                      // Con la ventana cerrada, en Messenger e Instagram se sigue desde la app de Meta.
+                      if (ventanaAbierta) enviar();
+                      else if (esMeta) copiarYAbrir();
                     }
                   }}
                   rows={Math.min(5, Math.max(1, texto.split("\n").length))}
-                  placeholder={ventanaAbierta ? "Escribí tu respuesta… (Enter envía, Shift+Enter baja de línea)" : "Respondé desde el celular"}
+                  placeholder={ventanaAbierta ? "Escribí tu respuesta… (Enter envía, Shift+Enter baja de línea)" : esMeta ? "Escribí el mensaje y tocá “Copiar y abrir”" : "Retomá la charla con una plantilla"}
                   disabled={!ventanaAbierta && !esMeta}
                   className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none disabled:opacity-50"
                 />
