@@ -277,7 +277,11 @@ export async function enviarMensajeAction(conversacionId: string, texto: string)
 
     if (!dentroDeVentana(conv.ultimo_entrante_en as string | null)) {
       throw new AdminActionError(
-        "Pasaron más de 24 h desde el último mensaje del cliente: Meta solo deja responder dentro de ese plazo. Escribile desde el celular."
+        canal.tipo === "whatsapp"
+          ? "Pasaron más de 24 h desde el último mensaje del cliente: por WhatsApp solo se puede retomar con una plantilla aprobada."
+          : conv.ultimo_entrante_en
+            ? "Pasaron más de 24 h desde el último mensaje del cliente: Meta no permite enviarle desde el panel. Usá “Copiar y abrir”."
+            : "Esta persona todavía no te contestó por privado: Meta no permite enviarle otro mensaje desde el panel. Usá “Copiar y abrir”."
       );
     }
 
