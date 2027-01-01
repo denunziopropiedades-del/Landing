@@ -223,6 +223,9 @@ export type Lead = {
   /** Código de municipio de ARBA ("129" = Presidente Perón) y número de partida inmobiliaria. */
   partidoCodigo?: string | null;
   partida?: string | null;
+  /** Proyecto y lote escritos a mano, cuando no están cargados en la web. */
+  proyectoManual?: string | null;
+  loteManual?: string | null;
   /** Barrio escrito a mano. */
   barrio?: string | null;
   observaciones: string;

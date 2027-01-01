@@ -207,7 +207,7 @@ export async function guardarLeadUnificado(
   if (tel.length >= 8) {
     const { data: previos, error: errBusqueda } = await supabase
       .from("leads")
-      .select("id, estado, observaciones, email, origen, proyecto_id, consultas_unificadas, external_id")
+      .select("id, estado, observaciones, email, origen, proyecto_id, proyecto_manual, consultas_unificadas, external_id")
       .eq("telefono_norm", tel)
       .order("creado_en", { ascending: false })
       .limit(10);
@@ -225,7 +225,7 @@ export async function guardarLeadUnificado(
         };
         if (!abierto.email && fila.email) cambios.email = fila.email;
         if (!abierto.origen && completa.origen) cambios.origen = completa.origen;
-        if (!abierto.proyecto_id && fila.proyecto_id) cambios.proyecto_id = fila.proyecto_id;
+        if (!abierto.proyecto_id && !abierto.proyecto_manual && fila.proyecto_id) cambios.proyecto_id = fila.proyecto_id;
         if (fila.propiedad_id) cambios.propiedad_id = fila.propiedad_id;
         if (!abierto.external_id && fila.external_id) cambios.external_id = fila.external_id;
         for (const c of ["utm_source", "utm_medium", "utm_campaign", "ip", "ubicacion", "dispositivo", "meta_conjunto", "meta_anuncio", "tipo_interes", ...COLUMNAS_NUEVAS.filter((x) => x.startsWith("busqueda_"))]) {

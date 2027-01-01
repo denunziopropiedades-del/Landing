@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   // generada tarde), se manda igual mientras la cuota no haya vencido.
   const { data: cuotas, error } = await supabase
     .from("cuotas")
-    .select("id, lead_id, numero, monto_usd, vencimiento, leads(nombre, email, plan_financiacion, portal_token, proyectos(nombre))")
+    .select("id, lead_id, numero, monto_usd, vencimiento, leads(nombre, email, plan_financiacion, portal_token, proyecto_manual, proyectos(nombre))")
     .eq("pagada", false)
     .gte("vencimiento", hoyIso)
     .lte("vencimiento", fechaObjetivo)
@@ -55,6 +55,7 @@ export async function GET(request: Request) {
       email: string;
       plan_financiacion: { cuotas: number; moneda?: string } | null;
       portal_token: string | null;
+      proyecto_manual: string | null;
       proyectos: { nombre: string } | null;
     } | null;
     if (!lead?.email) continue;
@@ -62,10 +63,10 @@ export async function GET(request: Request) {
     try {
       await sendEmail(
         lead.email,
-        `Tu cuota está por vencer — ${lead.proyectos?.nombre ?? ""}`,
+        `Tu cuota está por vencer — ${lead.proyectos?.nombre ?? lead.proyecto_manual ?? ""}`,
         armarMailRecordatorioCuota({
           nombre: lead.nombre,
-          proyectoNombre: lead.proyectos?.nombre ?? "",
+          proyectoNombre: lead.proyectos?.nombre ?? lead.proyecto_manual ?? "",
           numeroCuota: cuota.numero,
           totalCuotas: lead.plan_financiacion?.cuotas ?? cuota.numero,
           montoUsd: Number(cuota.monto_usd),

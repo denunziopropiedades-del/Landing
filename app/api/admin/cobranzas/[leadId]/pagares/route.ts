@@ -4,6 +4,7 @@ import { getPerfilActual } from "@/lib/admin/auth";
 import { generarPagaresPdf, type DatosPagares, type TipoDocBeneficiario } from "@/lib/pagares/pdf";
 import { mapDoc, type DatosReserva } from "@/lib/docs-clientes/compartido";
 import type { PlanFinanciacionFijo } from "@/types/site";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 export const runtime = "nodejs";
 
@@ -52,10 +53,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ lead
   const supabase = await getSupabaseServerClient();
   if (!supabase) return new NextResponse("No disponible", { status: 503 });
 
-  const { data: l, error } = await supabase
+  const { data: fila, error } = await supabase
     .from("leads")
     .select(
-      `id, nombre, apellido, dni, email, telefono, manzana, plan_financiacion,
+      `id, nombre, apellido, dni, email, telefono, manzana, proyecto_manual, lote_manual, plan_financiacion,
        importe_cobrado, numero_transaccion, pago_confirmado_en,
        proyectos(nombre),
        lotes(numero, manzana),
@@ -64,7 +65,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ lead
     )
     .eq("id", leadId)
     .maybeSingle();
-  if (error || !l) return new NextResponse("Cliente no encontrado", { status: 404 });
+  if (error || !fila) return new NextResponse("Cliente no encontrado", { status: 404 });
+  const l = conOperacionManual(fila);
 
   // Domicilio y CUIT/CUIL que cargó el cliente en /alta (consulta aparte: la columna puede no existir).
   let dc: Record<string, string | null> | null = null;

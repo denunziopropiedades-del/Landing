@@ -1,5 +1,6 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { generarReciboCuotaPdf } from "@/lib/recibo-cuota-pdf";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 export const runtime = "nodejs";
 
@@ -10,14 +11,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const admin = await getSupabaseAdminClient();
   if (!admin) return new Response("No disponible", { status: 503 });
 
-  const { data: l } = await admin
+  const { data: fila } = await admin
     .from("leads")
     .select(
-      "id, nombre, apellido, dni, manzana, plan_financiacion, honorario_cobranza, proyectos(nombre), lotes(manzana, numero), lead_lotes(lotes(manzana, numero))"
+      "id, nombre, apellido, dni, manzana, proyecto_manual, lote_manual, plan_financiacion, honorario_cobranza, proyectos(nombre), lotes(manzana, numero), lead_lotes(lotes(manzana, numero))"
     )
     .eq("portal_token", token)
     .maybeSingle();
-  if (!l) return new Response("No encontrado", { status: 404 });
+  if (!fila) return new Response("No encontrado", { status: 404 });
+  const l = conOperacionManual(fila);
 
   const { data: cs } = await admin.from("cuotas").select("*").eq("lead_id", l.id).order("numero");
   const c = (cs ?? []).find((x) => Number(x.numero) === Number(numero));

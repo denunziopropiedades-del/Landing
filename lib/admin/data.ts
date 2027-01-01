@@ -457,12 +457,14 @@ export async function getLeads(): Promise<Lead[]> {
     actualizadoEn: l.actualizado_en,
     tipo: l.tipo,
     proyectoId: l.proyecto_id,
-    proyectoNombre: (l.proyectos as { nombre: string } | null)?.nombre,
+    proyectoNombre: (l.proyectos as { nombre: string } | null)?.nombre ?? l.proyecto_manual ?? undefined,
+    proyectoManual: (l.proyecto_manual as string | null) ?? null,
     propiedadId: (l.propiedad_id as string | null) ?? null,
     propiedadTitulo: l.propiedad_id ? titulosPropiedad.get(l.propiedad_id as string) : undefined,
     loteId: l.lote_id,
-    loteNombre: lotes[0]?.nombre,
-    loteNumero: lotes.length > 1 ? lotes.map((x) => x.numero).join(", ") : lotes[0]?.numero,
+    loteNombre: lotes[0]?.nombre ?? (l.lote_manual ? `Lote ${l.lote_manual}` : undefined),
+    loteManual: (l.lote_manual as string | null) ?? null,
+    loteNumero: lotes.length > 1 ? lotes.map((x) => x.numero).join(", ") : lotes[0]?.numero ?? l.lote_manual ?? undefined,
     lotes,
     nombre: l.nombre,
     apellido: l.apellido ?? undefined,
@@ -557,7 +559,7 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
   const { data, error } = await supabase
     .from("leads")
     .select(
-      `id, nombre, apellido, email, telefono, manzana, plan_financiacion,
+      `id, nombre, apellido, email, telefono, manzana, proyecto_manual, lote_manual, plan_financiacion,
        importe_cobrado, numero_transaccion, medio_pago_sena, pago_confirmado_en,
        proyectos(nombre, desarrolladora),
        lead_lotes(lotes(id, manzana, numero, superficie_m2, nombre)),
@@ -606,6 +608,8 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
         .map((ll) => ll.lotes)
         .filter((lo): lo is NonNullable<typeof lo> => lo !== null)
         .map((lo) => ({ id: lo.id, manzana: lo.manzana, numero: lo.numero, superficieM2: lo.superficie_m2, nombre: lo.nombre }));
+      if (!lotes.length && l.lote_manual)
+        lotes.push({ id: `manual-${l.id}`, manzana: l.manzana ?? "", numero: l.lote_manual, superficieM2: 0, nombre: `Lote ${l.lote_manual}` });
 
       const cuotas: Cuota[] = (
         (l.cuotas ?? []) as unknown as {
@@ -645,7 +649,7 @@ export async function getClientesCobranzasAdmin(): Promise<ClienteCobranzas[]> {
         apellido: l.apellido ?? undefined,
         email: l.email,
         telefono: l.telefono,
-        proyectoNombre: (l.proyectos as unknown as { nombre: string } | null)?.nombre,
+        proyectoNombre: (l.proyectos as unknown as { nombre: string } | null)?.nombre ?? l.proyecto_manual ?? undefined,
         desarrolladora: (l.proyectos as unknown as { desarrolladora?: string | null } | null)?.desarrolladora ?? null,
         manzana: l.manzana ?? undefined,
         lotes,

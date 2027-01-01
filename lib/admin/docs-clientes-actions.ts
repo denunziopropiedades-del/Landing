@@ -34,6 +34,7 @@ import {
 import { generarPdfDocumento } from "@/lib/docs-clientes/pdf";
 import { mailAvisoInterno, mailEnvioDocumento, mensajeWhatsappDocumento } from "@/lib/docs-clientes/emails";
 import { admitePagoMp, asegurarLinkPagoReserva, urlQrPago } from "@/lib/docs-clientes/pago";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -144,7 +145,7 @@ export async function getDatosDocsClientes(): Promise<DatosPanelDocs> {
     ids.length ? a.from("doc_decisiones").select("*").in("documento_id", ids).order("creado_en", { ascending: false }) : Promise.resolve({ data: [] }),
     a
       .from("leads")
-      .select("id, nombre, apellido, email, telefono, dni, manzana, partido_codigo, partida, barrio, forma_pago, estado, proyectos(nombre), lotes(manzana, numero, precio_usd), lead_lotes(lotes(manzana, numero, precio_usd))")
+      .select("id, nombre, apellido, email, telefono, dni, manzana, proyecto_manual, lote_manual, partido_codigo, partida, barrio, forma_pago, estado, proyectos(nombre), lotes(manzana, numero, precio_usd), lead_lotes(lotes(manzana, numero, precio_usd))")
       .not("estado", "eq", "descartado")
       .order("actualizado_en", { ascending: false })
       .limit(1000),
@@ -177,7 +178,7 @@ export async function getDatosDocsClientes(): Promise<DatosPanelDocs> {
   }
 
   type LoteRaw = { manzana: string | null; numero: string | null; precio_usd: number | null };
-  const leads: CandidatoLead[] = (leadsRaw.data ?? []).map((l) => {
+  const leads: CandidatoLead[] = (leadsRaw.data ?? []).map(conOperacionManual).map((l) => {
     const varios = ((l.lead_lotes ?? []) as unknown as { lotes: LoteRaw | null }[]).map((x) => x.lotes).filter((x): x is LoteRaw => !!x);
     const lotes = varios.length ? varios : l.lotes ? [l.lotes as unknown as LoteRaw] : [];
     const proyecto = (l.proyectos as unknown as { nombre: string } | null)?.nombre ?? "";
@@ -459,12 +460,13 @@ export async function emitirLibreDeudaAction(d: { origen: "lote" | "alquiler"; i
     let base: Parameters<typeof emitir>[2];
 
     if (d.origen === "lote") {
-      const { data: l } = await a
+      const { data: fila } = await a
         .from("leads")
-        .select("id, nombre, apellido, email, telefono, dni, manzana, proyectos(nombre), lotes(manzana, numero), lead_lotes(lotes(manzana, numero))")
+        .select("id, nombre, apellido, email, telefono, dni, manzana, proyecto_manual, lote_manual, proyectos(nombre), lotes(manzana, numero), lead_lotes(lotes(manzana, numero))")
         .eq("id", d.id)
         .maybeSingle();
-      if (!l) throw new AdminActionError("No se encontró el cliente.");
+      if (!fila) throw new AdminActionError("No se encontró el cliente.");
+      const l = conOperacionManual(fila);
       const { data: cs } = await a.from("cuotas").select("numero, pagada, pagado_en, vencimiento").eq("lead_id", d.id).order("numero");
       const cuotas = cs ?? [];
       if (!cuotas.length) throw new AdminActionError("Este cliente no tiene cuotas generadas.");

@@ -20,6 +20,7 @@ import {
   cambiarInteresLeadAction,
   deleteLeadAction,
   generarCuotasLeadAction,
+  guardarOperacionManualLeadAction,
 } from "@/lib/admin/actions";
 import { buildWhatsappClienteUrl } from "@/lib/whatsapp";
 import { formatMoneda } from "@/lib/utils";
@@ -233,8 +234,42 @@ function LeadCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lotes, proyectoParaLotes, loteElegido]
   );
-  const [manzanaManual, setManzanaManual] = useState(loteActual?.manzana ?? "");
-  const [loteManual, setLoteManual] = useState(loteActual?.numero ?? "");
+  const [manzanaManual, setManzanaManual] = useState(loteActual?.manzana ?? lead.manzana ?? "");
+  const [loteManual, setLoteManual] = useState(loteActual?.numero ?? lead.loteManual ?? "");
+
+  // Proyecto, barrio, manzana y lote escritos a mano, cuando no están en las listas.
+  const [aMano, setAMano] = useState(!lead.proyectoId && !loteActual && Boolean(lead.proyectoManual || lead.loteManual));
+  const [proyectoManual, setProyectoManual] = useState(lead.proyectoManual ?? "");
+  const [guardandoManual, setGuardandoManual] = useState(false);
+  const abrirCargaAMano = () => {
+    if (loteElegido || lead.lotes.length > 0) {
+      alert('Este cliente ya tiene un lote de la lista. Elegí primero "Sin lote puntual asignado" y después cargá los datos a mano.');
+      return;
+    }
+    setManzanaManual(lead.manzana ?? "");
+    setLoteManual(lead.loteManual ?? "");
+    setAMano(true);
+  };
+  const guardarAMano = () => {
+    const datos = { proyecto: proyectoManual.trim(), barrio: barrio.trim(), manzana: manzanaManual.trim(), lote: loteManual.trim() };
+    setGuardandoManual(true);
+    startTransition(() => {
+      guardarOperacionManualLeadAction(lead.id, datos).then((res) => {
+        setGuardandoManual(false);
+        if (!res.ok) return alert(`No se pudieron guardar los datos: ${res.error}`);
+        if (datos.proyecto) setProyectoLotesId("");
+        onActualizado(lead.id, {
+          ...(datos.proyecto ? { proyectoId: null, proyectoNombre: datos.proyecto } : lead.proyectoId ? {} : { proyectoNombre: undefined }),
+          proyectoManual: datos.proyecto || null,
+          barrio: datos.barrio || null,
+          manzana: datos.manzana || undefined,
+          loteManual: datos.lote || null,
+          loteNumero: datos.lote || undefined,
+          loteNombre: datos.lote ? `Lote ${datos.lote}` : undefined,
+        });
+      });
+    });
+  };
 
   const asignarLote = (loteId: string) => {
     const lote = lotes.find((l) => l.id === loteId);
@@ -250,6 +285,8 @@ function LeadCard({
             manzana: lote?.manzana,
             loteNumero: lote?.numero,
             loteNombre: lote?.nombre,
+            lotes: lote ? [{ id: lote.id, manzana: lote.manzana, numero: lote.numero, superficieM2: lote.superficieM2, nombre: lote.nombre }] : [],
+            ...(lote ? { proyectoManual: null, loteManual: null } : {}),
             ...(lote && !lead.proyectoId
               ? { proyectoId: lote.proyectoId, proyectoNombre: proyectos.find((p) => p.id === lote.proyectoId)?.nombre }
               : {}),
@@ -291,6 +328,9 @@ function LeadCard({
             manzana: l.manzana,
             loteNumero: l.numero,
             loteNombre: l.nombre,
+            lotes: [{ id: l.id, manzana: l.manzana, numero: l.numero, superficieM2: l.superficieM2, nombre: l.nombre }],
+            proyectoManual: null,
+            loteManual: null,
             ...(!lead.proyectoId
               ? { proyectoId: l.proyectoId, proyectoNombre: proyectos.find((p) => p.id === l.proyectoId)?.nombre }
               : {}),
@@ -385,7 +425,8 @@ function LeadCard({
 
       {/* Datos principales, siempre visibles */}
       <div className="space-y-0.5 text-xs text-brand-black/60">
-        {lead.proyectoNombre && <p>Barrio: {lead.proyectoNombre}</p>}
+        {lead.proyectoNombre && <p>{lead.proyectoId ? "Barrio" : "Proyecto"}: {lead.proyectoNombre}</p>}
+        {!lead.proyectoId && lead.proyectoManual && lead.barrio && <p>Barrio: {lead.barrio}</p>}
         {lead.propiedadTitulo && <p>Propiedad: {lead.propiedadTitulo}</p>}
         {lead.manzana && <p>Manzana: {lead.manzana}</p>}
         {lead.loteNumero && <p>Lote: {lead.loteNumero}</p>}
@@ -436,23 +477,35 @@ function LeadCard({
         <div className="mt-2 space-y-2">
           {puedeAsignar ? (
             <select
-              defaultValue={lead.propiedadId ? `prop:${lead.propiedadId}` : lead.proyectoId ? `des:${lead.proyectoId}` : ""}
+              value={lead.propiedadId ? `prop:${lead.propiedadId}` : lead.proyectoId ? `des:${lead.proyectoId}` : aMano ? "mano" : ""}
               onChange={(e) => {
                 const v = e.target.value;
+                if (v === "mano") return abrirCargaAMano();
                 const proyectoId = v.startsWith("des:") ? v.slice(4) : null;
                 const propiedadId = v.startsWith("prop:") ? v.slice(5) : null;
                 const proyectoNombre = proyectos.find((p) => p.id === proyectoId)?.nombre;
                 const propiedadTitulo = propiedades.find((p) => p.id === propiedadId)?.titulo;
                 startTransition(() => {
                   cambiarInteresLeadAction(lead.id, { proyectoId, propiedadId }).then((res) => {
-                    if (res.ok) onActualizado(lead.id, { proyectoId, proyectoNombre, propiedadId, propiedadTitulo });
-                    else alert(res.error);
+                    if (!res.ok) return alert(res.error);
+                    if (!propiedadId) {
+                      setAMano(false);
+                      setProyectoManual("");
+                    }
+                    onActualizado(lead.id, {
+                      proyectoId,
+                      proyectoNombre: proyectoNombre ?? (propiedadId ? lead.proyectoManual ?? undefined : undefined),
+                      propiedadId,
+                      propiedadTitulo,
+                      ...(propiedadId ? {} : { proyectoManual: null }),
+                    });
                   });
                 });
               }}
               className="w-full rounded-lg border border-black/10 px-2 py-1 text-xs text-brand-black/70"
             >
               <option value="">Sin asignar</option>
+              <option value="mano">✏️ Otro: escribir a mano…</option>
               <optgroup label="Desarrollos">
                 {proyectos.map((p) => (
                   <option key={p.id} value={`des:${p.id}`}>
@@ -480,15 +533,69 @@ function LeadCard({
               puede corregir a qué lote apunta, sin crear una venta nueva. Para
               operaciones de 2-3 lotes juntos (reservar_lotes) se muestra solo lectura
               más abajo, porque reasignar ahí requiere elegir el combo completo. */}
-          {puedeAsignar && lead.lotes.length <= 1 && (
+          {puedeAsignar && aMano && (
+            <div className="space-y-1.5 rounded-lg border border-black/10 p-2">
+              <p className="text-[11px] font-medium text-brand-black/50">Proyecto y lote escritos a mano</p>
+              <input
+                value={proyectoManual}
+                onChange={(e) => setProyectoManual(e.target.value)}
+                maxLength={120}
+                placeholder="Proyecto"
+                aria-label="Proyecto escrito a mano"
+                className="w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
+              />
+              <input
+                value={barrio}
+                onChange={(e) => setBarrio(e.target.value)}
+                maxLength={120}
+                placeholder="Barrio"
+                aria-label="Barrio escrito a mano"
+                className="w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  value={manzanaManual}
+                  onChange={(e) => setManzanaManual(e.target.value)}
+                  maxLength={40}
+                  placeholder="Manzana"
+                  aria-label="Manzana escrita a mano"
+                  className="w-full min-w-0 rounded-lg border border-black/10 px-2 py-1 text-xs"
+                />
+                <input
+                  value={loteManual}
+                  onChange={(e) => setLoteManual(e.target.value)}
+                  maxLength={40}
+                  placeholder="Lote"
+                  aria-label="Lote escrito a mano"
+                  className="w-full min-w-0 rounded-lg border border-black/10 px-2 py-1 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={guardandoManual}
+                  onClick={guardarAMano}
+                  className="rounded-lg bg-brand-black px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {guardandoManual ? "Guardando..." : "Guardar"}
+                </button>
+                <button type="button" onClick={() => setAMano(false)} className="text-xs font-medium text-brand-black/60 underline">
+                  Elegir de la lista
+                </button>
+              </div>
+            </div>
+          )}
+
+          {puedeAsignar && !aMano && lead.lotes.length <= 1 && (
             <div className="space-y-1.5">
               {!lead.proyectoId && (
                 <select
                   value={proyectoLotesId}
-                  onChange={(e) => setProyectoLotesId(e.target.value)}
+                  onChange={(e) => (e.target.value === "mano" ? abrirCargaAMano() : setProyectoLotesId(e.target.value))}
                   className="w-full rounded-lg border border-black/10 px-2 py-1 text-xs text-brand-black/70"
                 >
                   <option value="">Barrio del lote…</option>
+                  <option value="mano">✏️ Otro: escribir a mano…</option>
                   {proyectosConLotes.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
@@ -554,15 +661,17 @@ function LeadCard({
           )}
 
           <div>
-            <input
-              value={barrio}
-              onChange={(e) => setBarrio(e.target.value)}
-              onBlur={guardarPartida}
-              maxLength={120}
-              placeholder="Barrio (escribilo a mano)"
-              aria-label="Barrio"
-              className="mb-1.5 w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
-            />
+            {!(puedeAsignar && aMano) && (
+              <input
+                value={barrio}
+                onChange={(e) => setBarrio(e.target.value)}
+                onBlur={guardarPartida}
+                maxLength={120}
+                placeholder="Barrio (escribilo a mano)"
+                aria-label="Barrio"
+                className="mb-1.5 w-full rounded-lg border border-black/10 px-2 py-1 text-xs"
+              />
+            )}
             <label className="mb-1 block text-[11px] font-medium text-brand-black/50">Municipio (código) y partida</label>
             <div className="flex items-center gap-1.5">
               <input

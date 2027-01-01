@@ -69,7 +69,7 @@ async function contextoLote(admin: AdminClient, loteId: string): Promise<Record<
 async function contextoLead(admin: AdminClient, leadId: string): Promise<Record<string, unknown>> {
   const { data } = await admin
     .from("leads")
-    .select("manzana, lotes(numero), lead_lotes(lotes(numero))")
+    .select("manzana, lote_manual, lotes(numero), lead_lotes(lotes(numero))")
     .eq("id", leadId)
     .maybeSingle();
   if (!data) return {};
@@ -78,7 +78,7 @@ async function contextoLead(admin: AdminClient, leadId: string): Promise<Record<
     .map((ll) => ll.lotes?.numero)
     .filter((n): n is string => Boolean(n));
   const loteSingular = (data.lotes as unknown as { numero: string } | null)?.numero;
-  const lotes = lotesOperacion.length > 0 ? lotesOperacion : loteSingular ? [loteSingular] : [];
+  const lotes = lotesOperacion.length > 0 ? lotesOperacion : loteSingular ? [loteSingular] : data.lote_manual ? [data.lote_manual as string] : [];
 
   return {
     ...(data.manzana ? { manzana: data.manzana } : {}),
@@ -1599,6 +1599,8 @@ export async function asignarLoteLeadAction(leadId: string, loteId: string | nul
     // un lote se le completa también el barrio, para Cobranzas y reportes.
     const cambios: Record<string, unknown> = { lote_id: loteId, manzana, actualizado_en: new Date().toISOString() };
     if (proyectoDelLote && !lead?.proyecto_id) cambios.proyecto_id = proyectoDelLote;
+    // El lote de la lista reemplaza al proyecto y lote escritos a mano.
+    if (loteId) Object.assign(cambios, { proyecto_manual: null, lote_manual: null });
 
     const { error } = await admin.from("leads").update(cambios).eq("id", leadId);
     if (error) {
@@ -1620,6 +1622,49 @@ export async function asignarLoteLeadAction(leadId: string, loteId: string | nul
     revalidatePath("/admin/crm");
     revalidatePath("/admin/lotes");
     revalidatePath("/desarrollos/[slug]", "page");
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Proyecto, barrio, manzana y lote escritos a mano, para clientes de un desarrollo que no
+ * está cargado en la web. Quedan solo en la ficha: no crean desarrollos ni lotes públicos.
+ */
+export async function guardarOperacionManualLeadAction(
+  leadId: string,
+  datos: { proyecto: string; barrio: string; manzana: string; lote: string }
+): Promise<ActionResult> {
+  try {
+    const actor = await requireRole("administrador", "supervisor");
+    const admin = (await getSupabaseAdminClient())!;
+    const { data: lead, error: errLead } = await admin.from("leads").select("lote_id, lead_lotes(lote_id)").eq("id", leadId).maybeSingle();
+    if (errLead) throw new Error(errLead.message);
+    if (!lead) throw new AdminActionError("No se encontró el cliente.");
+    // Un lote de la lista está reservado para este cliente: no se pisa sin que lo saquen antes.
+    if (lead.lote_id || (lead.lead_lotes ?? []).length)
+      throw new AdminActionError('Este cliente ya tiene un lote de la lista. Elegí primero "Sin lote puntual asignado" y después cargá los datos a mano.');
+
+    const limpio = (v: string, max: number) => v.trim().slice(0, max) || null;
+    const proyecto = limpio(datos.proyecto, 120);
+    const { error } = await admin
+      .from("leads")
+      .update({
+        ...(proyecto ? { proyecto_id: null } : {}),
+        proyecto_manual: proyecto,
+        barrio: limpio(datos.barrio, 120),
+        manzana: limpio(datos.manzana, 40),
+        lote_manual: limpio(datos.lote, 40),
+        actualizado_en: new Date().toISOString(),
+      })
+      .eq("id", leadId);
+    if (error) throw new Error(error.message);
+
+    await registrarActividad(actor, "asignar-lote", "lead", leadId, { ...(await contextoLead(admin, leadId)), ...(proyecto ? { proyecto } : {}), aMano: true });
+    revalidatePath("/admin/crm");
+    revalidatePath("/admin/consultas");
+    revalidatePath("/admin/cobranzas");
     return { ok: true };
   } catch (err) {
     return fail(err);
@@ -2086,13 +2131,13 @@ export async function marcarCuotaPagadaAction(
     try {
       const { data: lh } = await admin
         .from("leads")
-        .select("nombre, apellido, dni, email, telefono, manzana, honorario_cobranza, honorario_cobranza_moneda, facturar_honorario, plan_financiacion, proyectos(nombre)")
+        .select("nombre, apellido, dni, email, telefono, manzana, proyecto_manual, honorario_cobranza, honorario_cobranza_moneda, facturar_honorario, plan_financiacion, proyectos(nombre)")
         .eq("id", cuota.lead_id)
         .maybeSingle();
       const honorario = Number(lh?.honorario_cobranza) || 0;
       if (lh && honorario > 0 && lh.facturar_honorario !== false) {
         const plan = lh.plan_financiacion as { cuotas?: number; moneda?: string } | null;
-        const proyecto = (lh.proyectos as unknown as { nombre: string } | null)?.nombre ?? "";
+        const proyecto = (lh.proyectos as unknown as { nombre: string } | null)?.nombre ?? lh.proyecto_manual ?? "";
         await registrarCobroFacturable(admin, {
           origen: "honorario_cuota",
           origenRef: `cuota:${cuotaId}`,
@@ -2122,7 +2167,7 @@ export async function marcarCuotaPagadaAction(
       const [{ data: lead }, { data: cuotasLead }] = await Promise.all([
         admin
           .from("leads")
-          .select("nombre, email, plan_financiacion, portal_token, proyectos(nombre)")
+          .select("nombre, email, plan_financiacion, portal_token, proyecto_manual, proyectos(nombre)")
           .eq("id", cuota.lead_id)
           .maybeSingle(),
         admin.from("cuotas").select("pagada, vencimiento").eq("lead_id", cuota.lead_id),
@@ -2130,7 +2175,7 @@ export async function marcarCuotaPagadaAction(
 
       if (lead?.email) {
         const plan = lead.plan_financiacion as { cuotas: number; moneda?: string } | null;
-        const proyectoNombre = (lead.proyectos as unknown as { nombre: string } | null)?.nombre ?? "";
+        const proyectoNombre = (lead.proyectos as unknown as { nombre: string } | null)?.nombre ?? lead.proyecto_manual ?? "";
         const pendientes = (cuotasLead ?? []).filter((c) => !c.pagada).sort((a, b) => a.vencimiento.localeCompare(b.vencimiento));
 
         await sendEmail(
@@ -2284,7 +2329,13 @@ export async function cambiarInteresLeadAction(
     ]);
     const { error } = await admin
       .from("leads")
-      .update({ proyecto_id: interes.proyectoId, propiedad_id: interes.propiedadId, actualizado_en: new Date().toISOString() })
+      .update({
+        proyecto_id: interes.proyectoId,
+        propiedad_id: interes.propiedadId,
+        // Elegir un desarrollo de la lista (o "Sin asignar") reemplaza al proyecto escrito a mano.
+        ...(interes.propiedadId ? {} : { proyecto_manual: null }),
+        actualizado_en: new Date().toISOString(),
+      })
       .eq("id", id);
     if (error) throw new Error(/propiedad_id/.test(error.message) ? "Falta la columna de propiedades en leads: corré sql-propiedades.sql en Supabase." : error.message);
     await registrarActividad(actor, "cambiar-proyecto", "lead", id, {

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cancelarEventoVisita, crearEventoEscribania } from "@/lib/google-calendar";
 import { bloqueadoPorEscribania } from "@/lib/agenda";
 import { armarMailFirmaEscribania, sendEmail } from "@/lib/email";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 /**
  * Firma en escribanía: agendado (desde el CRM o elegido por el cliente con su link)
@@ -39,13 +40,14 @@ const aMin = (h: string) => {
 
 /** Agenda (o cambia) la firma: evento en el calendario, mail al cliente y datos en la ficha. */
 export async function agendarFirmaEscribania(admin: SupabaseClient, id: string, fecha: string, horario: string) {
-  const { data: lead } = await admin
+  const { data: fila } = await admin
     .from("leads")
     .select(
-      "nombre, apellido, email, manzana, escribania_calendar_event_id, lotes(manzana, numero), lead_lotes(lotes(manzana, numero, superficie_m2)), proyectos(nombre, escribania_nombre, escribania_direccion, escribania_maps_url, escribania_instrucciones, documentos_requeridos)"
+      "nombre, apellido, email, manzana, proyecto_manual, lote_manual, escribania_calendar_event_id, lotes(manzana, numero), lead_lotes(lotes(manzana, numero, superficie_m2)), proyectos(nombre, escribania_nombre, escribania_direccion, escribania_maps_url, escribania_instrucciones, documentos_requeridos)"
     )
     .eq("id", id)
     .maybeSingle();
+  const lead = fila && conOperacionManual(fila);
 
   // Si ya había un evento (fecha/horario anteriores) se borra y se crea uno nuevo: nunca queda duplicado.
   if (lead?.escribania_calendar_event_id) {

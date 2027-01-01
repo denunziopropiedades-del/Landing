@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 /** Link personal del cliente financiado para ver sus cuotas (sin usuario ni contraseña). */
 export function linkMisCuotas(token: string | null | undefined): string | null {
@@ -34,17 +35,18 @@ export type PortalCuotas = {
 /** Datos de la página "Mis cuotas" a partir del token del link. Null si el link no es válido. */
 export async function cargarPortalCuotas(admin: SupabaseClient, token: string): Promise<PortalCuotas | null> {
   if (!/^[a-f0-9]{20,64}$/i.test(token)) return null;
-  const { data: l } = await admin
+  const { data: fila } = await admin
     .from("leads")
     .select(
-      `id, nombre, apellido, manzana, plan_financiacion, forma_pago, proyecto_id,
+      `id, nombre, apellido, manzana, proyecto_manual, lote_manual, plan_financiacion, forma_pago, proyecto_id,
        proyectos(nombre, ubicacion),
        lotes(manzana, numero, superficie_m2),
        lead_lotes(lotes(manzana, numero, superficie_m2))`
     )
     .eq("portal_token", token)
     .maybeSingle();
-  if (!l) return null;
+  if (!fila) return null;
+  const l = conOperacionManual(fila);
 
   // Honorario aparte: si la columna no existe, el portal sigue funcionando sin desglose.
   const { data: hon } = await admin.from("leads").select("honorario_cobranza, honorario_cobranza_moneda").eq("id", l.id).maybeSingle();

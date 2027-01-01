@@ -5,6 +5,7 @@ import { getSupabaseAdminClient, getSupabaseServerClient } from "@/lib/supabase/
 import { requireRole, AdminActionError } from "@/lib/admin/auth";
 import { registrarActividad } from "@/lib/admin/activity";
 import { MODELOS_INCORPORADOS, type Modelo } from "@/lib/documentos/plantillas";
+import { conOperacionManual } from "@/lib/operacion-manual";
 
 type R<T = undefined> = ({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string };
 
@@ -45,7 +46,7 @@ export async function getDatosDocumentos(): Promise<{
     supabase.from("documentos_generados").select("*").order("creado_en", { ascending: false }).limit(60),
     supabase
       .from("leads")
-      .select("id, nombre, apellido, dni, email, telefono, manzana, importe_cobrado, fecha_firma_escribania, proyectos(nombre, ubicacion, escribania_nombre, escribania_direccion), lotes(numero, manzana, superficie_m2), lead_lotes(lotes(numero, superficie_m2))")
+      .select("id, nombre, apellido, dni, email, telefono, manzana, proyecto_manual, lote_manual, importe_cobrado, fecha_firma_escribania, proyectos(nombre, ubicacion, escribania_nombre, escribania_direccion), lotes(numero, manzana, superficie_m2), lead_lotes(lotes(numero, superficie_m2))")
       .neq("estado", "descartado")
       .order("actualizado_en", { ascending: false })
       .limit(300),
@@ -81,7 +82,7 @@ export async function getDatosDocumentos(): Promise<{
     leadId: x.lead_id ?? null,
   }));
 
-  const clientes: ClienteParaDocumento[] = (l.data ?? []).map((x) => {
+  const clientes: ClienteParaDocumento[] = (l.data ?? []).map(conOperacionManual).map((x) => {
     const proyecto = x.proyectos as unknown as { nombre: string; ubicacion: string; escribania_nombre: string | null; escribania_direccion: string | null } | null;
     const lote = x.lotes as unknown as { numero: string; manzana: string; superficie_m2: number } | null;
     const varios = ((x.lead_lotes ?? []) as unknown as { lotes: { numero: string; superficie_m2: number } | null }[])
@@ -104,7 +105,7 @@ export async function getDatosDocumentos(): Promise<{
       Manzana: x.manzana ?? lote?.manzana ?? "",
       Lote: lotes.map((v) => v.numero).join(", "),
       Lotes: lotes.map((v) => v.numero).join(", "),
-      Superficie: lotes.length ? `${lotes.reduce((a, v) => a + (Number(v.superficie_m2) || 0), 0)} m²` : "",
+      Superficie: lotes.some((v) => Number(v.superficie_m2) > 0) ? `${lotes.reduce((a, v) => a + (Number(v.superficie_m2) || 0), 0)} m²` : "",
       "Importe de la seña": x.importe_cobrado ? String(x.importe_cobrado) : "",
       Escribanía: proyecto?.escribania_nombre ?? "",
       "Domicilio de la escribanía": proyecto?.escribania_direccion ?? "",
